@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkNameSearch from './WorkNameSearch.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useInputFields } from '../../composables/useInputFields';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
@@ -27,6 +28,8 @@ const work = ref<WorkInfo>();
 const creator = ref(false);
 const ready = ref(false);
 const busy = ref(false);
+const appliedName = ref('');
+const pageResetKey = ref(0);
 const opened = ref(false);
 const records = ref<WorkSettingRow[]>([]);
 const selected = ref<WorkSettingRow | null>(null);
@@ -102,24 +105,33 @@ async function verifyAccess() {
   return props.isAdmin || access.isCreator;
 }
 
-async function read(id: unknown = null) {
-  const data = requireSuccess(await props.request<Record<string, unknown>>('/GetExchangeList.php' + (id ? '?ExchangeId=' + encodeURIComponent(String(id)) : '')), messageFormat('ERROR', 'E_0003', '掛け合いの取得'));
+async function read(id: unknown = null, name = appliedName.value) {
+  const query = new URLSearchParams();
+  if (id) query.set('ExchangeId', String(id));
+  else if (name) query.set('ExchangeName', name);
+  const path = '/GetExchangeList.php' + (query.size ? '?' + query : '');
+  const data = requireSuccess(await props.request<Record<string, unknown>>(path), messageFormat('ERROR', 'E_0003', '掛け合いの取得'));
   if (!Array.isArray(data?.ExchangeList) || !Array.isArray(data.ExchangeRowList)) throw new Error(messageFormat('ERROR', 'E_0026'));
   if (disposed) return null;
-  records.value = data.ExchangeList as WorkSettingRow[];
+  if (!id) records.value = data.ExchangeList as WorkSettingRow[];
   characters.value = Array.isArray(data.CharacterList) ? data.CharacterList as WorkSettingRow[] : [];
   serifs.value = Array.isArray(data.SerifList) ? data.SerifList as WorkSettingRow[] : [];
   ready.value = true;
   return data;
 }
 
-async function load() {
+async function load(searchName?: string) {
   if (busy.value || disposed) return;
   busy.value = true;
   try {
     await spinner.run(async () => {
       await verifyAccess();
-      if (!disposed) await read();
+      if (disposed) return;
+      const data = await read(null, searchName);
+      if (data && searchName !== undefined) {
+        appliedName.value = searchName;
+        pageResetKey.value++;
+      }
     });
   } catch (error) {
     if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '掛け合いの取得'));
@@ -433,8 +445,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    if (selected.value?.ExchangeId) await openDetail(selected.value);
-    else await load();
+    await load();
+    if (!disposed && selected.value?.ExchangeId) await openDetail(selected.value);
   }
 }
 
@@ -488,6 +500,7 @@ onMounted(async () => {
       :work-title="work?.WorkTitle"
       :role="work ? role : undefined"
      />
+    <WorkNameSearch label="掛け合い名" :busy="busy" @search="load" />
     <div
       v-if="canEdit"
       class="ButtonGroup MarginBottom20"
@@ -507,6 +520,7 @@ onMounted(async () => {
     <TableComponent
       table-class="NarrativeTable"
       :rows="records"
+      :page-reset-key="pageResetKey"
       :columns="columns"
       row-key="ExchangeId"
       :loading="busy"

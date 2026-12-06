@@ -5691,20 +5691,22 @@ body.DarkMode .StoryList .PlotSectionHeader{border-bottom-color:rgba(148,163,184
 /* 固定フッターとセクション移動はスクロール本文の外側に配置する。 */
 .DialogButtonArea { border-top: 1px solid #ddd; padding-top: 16px; }
 body.DarkMode .DialogButtonArea { border-top-color: #555; }
-/* セクションへの移動は見出しの直下に固定し、狭い画面でも折り返す。 */
+/* セクションへの移動は見出しの直下に固定し、横スクロールで表示する。 */
 .DialogLarge.DialogWithSectionNavigation { max-width: 1100px; }
 .DialogSectionNavigation {
   flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
   gap: 8px;
-  padding: 0 0 14px;
+  padding: 4px 4px 14px;
   margin-bottom: 14px;
   border-bottom: 1px solid #d5dde5;
 }
 .DialogSectionNavigation button {
-  min-width: 0;
-  max-width: 100%;
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 7px 12px;
   border: 1px solid #cbd8e5;
   border-radius: 6px;
@@ -5713,7 +5715,6 @@ body.DarkMode .DialogButtonArea { border-top-color: #555; }
   cursor: pointer;
   font: inherit;
   font-size: 13px;
-  overflow-wrap: anywhere;
   text-align: left;
 }
 .DialogSectionNavigation button::before { content: '›'; margin-right: 8px; }

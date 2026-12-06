@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkNameSearch from './WorkNameSearch.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useInputFields } from '../../composables/useInputFields';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
@@ -35,6 +36,8 @@ const importFile = ref<{
 const creator = ref(false);
 const ready = ref(false);
 const busy = ref(false);
+const appliedName = ref('');
+const pageResetKey = ref(0);
 const opened = ref(false);
 const records = ref<WorkSettingRow[]>([]);
 const selected = ref<WorkSettingRow | null>(null);
@@ -146,11 +149,15 @@ async function verifyAccess() {
   return props.isAdmin || access.isCreator;
 }
 
-async function read(id: unknown = null) {
-  const data = requireSuccess(await props.request<Record<string, unknown>>('/GetStoryList.php' + (id ? '?StoryId=' + encodeURIComponent(String(id)) : '')), messageFormat('ERROR', 'E_0003', 'ストーリーの取得'));
+async function read(id: unknown = null, name = appliedName.value) {
+  const query = new URLSearchParams();
+  if (id) query.set('StoryId', String(id));
+  else if (name) query.set('StoryName', name);
+  const path = '/GetStoryList.php' + (query.size ? '?' + query : '');
+  const data = requireSuccess(await props.request<Record<string, unknown>>(path), messageFormat('ERROR', 'E_0003', 'ストーリーの取得'));
   if (!Array.isArray(data?.StoryList) || !Array.isArray(data.StoryRowList)) throw new Error(messageFormat('ERROR', 'E_0026'));
   if (disposed) return null;
-  records.value = data.StoryList as WorkSettingRow[];
+  if (!id) records.value = data.StoryList as WorkSettingRow[];
   characters.value = Array.isArray(data.CharacterList) ? data.CharacterList as WorkSettingRow[] : [];
   templates.value = Array.isArray(data.TemplateRows) ? data.TemplateRows as Record<string, unknown>[] : [];
   plots.value = Array.isArray(data.PlotList) ? data.PlotList as WorkSettingRow[] : [];
@@ -158,13 +165,18 @@ async function read(id: unknown = null) {
   return data;
 }
 
-async function load() {
+async function load(searchName?: string) {
   if (busy.value || disposed) return;
   busy.value = true;
   try {
     await spinner.run(async () => {
       await verifyAccess();
-      if (!disposed) await read();
+      if (disposed) return;
+      const data = await read(null, searchName);
+      if (data && searchName !== undefined) {
+        appliedName.value = searchName;
+        pageResetKey.value++;
+      }
     });
   } catch (error) {
     if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', 'ストーリーの取得'));
@@ -506,8 +518,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    if (selected.value?.StoryId) await openDetail(selected.value);
-    else await load();
+    await load();
+    if (!disposed && selected.value?.StoryId) await openDetail(selected.value);
   }
 }
 
@@ -561,6 +573,7 @@ onMounted(async () => {
       :work-title="work?.WorkTitle"
       :role="work ? role : undefined"
      />
+    <WorkNameSearch label="ストーリー名" :busy="busy" @search="load" />
     <div
       v-if="canEdit"
       class="ButtonGroup MarginBottom20"
@@ -580,6 +593,7 @@ onMounted(async () => {
     <TableComponent
       table-class="NarrativeTable"
       :rows="records"
+      :page-reset-key="pageResetKey"
       :columns="columns"
       row-key="StoryId"
       :loading="busy"

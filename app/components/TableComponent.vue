@@ -9,6 +9,7 @@ interface Props {
   columns: TableColumn[];
   rowKey?: string;
   pageSize?: number;
+  pageResetKey?: number;
   canEdit?: boolean;
   selectable?: boolean;
   hideMeta?: boolean;
@@ -86,7 +87,7 @@ const filterOptions = computed(() => {
   if (uniqueValues.includes('')) options.unshift('');
   return options;
 });
-watch([() => props.rows, () => props.pageSize, filters, sort], () => {
+watch([() => props.pageResetKey, () => props.pageSize, filters, sort], () => {
   page.value = 1;
 }, {
   deep: true

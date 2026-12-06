@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkNameSearch from './WorkNameSearch.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useInputFields } from '../../composables/useInputFields';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
@@ -30,6 +31,8 @@ const work = ref<WorkInfo>();
 const creator = ref(false);
 const ready = ref(false);
 const busy = ref(false);
+const appliedName = ref('');
+const pageResetKey = ref(0);
 const opened = ref(false);
 const records = ref<WorkSettingRow[]>([]);
 const selected = ref<WorkSettingRow | null>(null);
@@ -124,24 +127,33 @@ async function verifyAccess() {
   return props.isAdmin || access.isCreator;
 }
 
-async function read(id: unknown = null) {
-  const data = requireSuccess(await props.request<Record<string, unknown>>('/GetPlotList.php' + (id ? '?PlotId=' + encodeURIComponent(String(id)) : '')), messageFormat('ERROR', 'E_0003', 'プロットの取得'));
+async function read(id: unknown = null, name = appliedName.value) {
+  const query = new URLSearchParams();
+  if (id) query.set('PlotId', String(id));
+  else if (name) query.set('PlotName', name);
+  const path = '/GetPlotList.php' + (query.size ? '?' + query : '');
+  const data = requireSuccess(await props.request<Record<string, unknown>>(path), messageFormat('ERROR', 'E_0003', 'プロットの取得'));
   if (!Array.isArray(data?.PlotList) || !Array.isArray(data.PlotRowList)) throw new Error(messageFormat('ERROR', 'E_0026'));
   if (disposed) return null;
-  records.value = data.PlotList as WorkSettingRow[];
+  if (!id) records.value = data.PlotList as WorkSettingRow[];
   characters.value = Array.isArray(data.CharacterList) ? data.CharacterList as WorkSettingRow[] : [];
   templates.value = Array.isArray(data.TemplateRows) ? data.TemplateRows as Record<string, unknown>[] : [];
   ready.value = true;
   return data;
 }
 
-async function load() {
+async function load(searchName?: string) {
   if (busy.value || disposed) return;
   busy.value = true;
   try {
     await spinner.run(async () => {
       await verifyAccess();
-      if (!disposed) await read();
+      if (disposed) return;
+      const data = await read(null, searchName);
+      if (data && searchName !== undefined) {
+        appliedName.value = searchName;
+        pageResetKey.value++;
+      }
     });
   } catch (error) {
     if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', 'プロットの取得'));
@@ -427,8 +439,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    if (selected.value?.PlotId) await openDetail(selected.value);
-    else await load();
+    await load();
+    if (!disposed && selected.value?.PlotId) await openDetail(selected.value);
   }
 }
 
@@ -483,6 +495,7 @@ onMounted(async () => {
         :work-title="work?.WorkTitle"
         :role="work ? role : undefined"
        />
+      <WorkNameSearch label="プロット名" :busy="busy" @search="load" />
       <div
         v-if="canEdit"
         class="ButtonGroup MarginBottom20"
@@ -501,7 +514,8 @@ onMounted(async () => {
       </div>
       <TableComponent
         table-class="NarrativeTable"
-      :rows="records"
+        :rows="records"
+        :page-reset-key="pageResetKey"
         :columns="columns"
         row-key="PlotId"
         :loading="busy"
