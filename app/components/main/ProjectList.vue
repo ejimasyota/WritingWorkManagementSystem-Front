@@ -164,7 +164,7 @@ function openExport(project: Project) {
 async function exportDocument(settings: Record<string, unknown>) {
   const project = exportProject.value;
   if (!project) return;
-  const type = settings.ExportType === 'html' ? 'HTML' : 'Word';
+  const type = settings.ExportType === 'markdown' ? 'Markdown' : settings.ExportType === 'html' ? 'HTML' : 'Word';
   if (!(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0007', type)))) return;
   exportOpen.value = false;
   try {

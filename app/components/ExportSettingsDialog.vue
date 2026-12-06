@@ -95,6 +95,9 @@ function changeReport() {
   error.value = '';
 }
 const type = ref('word');
+function changeType() {
+  type.value = inputFields.getValue('type', 'word');
+}
 const newLine = ref(true);
 const sortOrder = ref('asc');
 const font = ref('ＭＳ ゴシック');
@@ -209,8 +212,9 @@ function submit() {
         :ref="el => inputFields.register('type', el, type)"
         inline
         input-id="ExportType"
+        @value-change="changeType"
         hide-list-button
-        :options="[{ value: 'word', label: 'Word（.docx）' }, { value: 'html', label: 'HTML（.html）' }]"
+        :options="[{ value: 'word', label: 'Word（.docx）' }, { value: 'html', label: 'HTML（.html）' }, { value: 'markdown', label: 'Markdown（.md）' }]"
        />
     </div>
     <div
@@ -287,6 +291,7 @@ function submit() {
         :ref="el => inputFields.register('font', el, font)"
         inline
         input-id="ExportFont"
+        :disabled="type === 'markdown'"
         hide-list-button
         :options="fonts.map(item => ({ value: item, label: item }))"
        />
