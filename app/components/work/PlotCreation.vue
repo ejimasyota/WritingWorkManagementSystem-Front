@@ -416,11 +416,10 @@ async function save() {
   }
   busy.value = true;
   let success = false;
-  let saved: Record<string, unknown> = {};
   try {
     await spinner.run(async () => {
       if (!(await verifyAccess()) || disposed) return;
-      saved = requireSuccess(await props.request<Record<string, unknown>>('/SavePlot.php', 'POST', {
+      requireSuccess(await props.request('/SavePlot.php', 'POST', {
         Mode: 'bundle',
         PlotId: selected.value?.PlotId ?? null,
         UpdateDate: selected.value?.UpdateDate ?? null,
@@ -429,7 +428,6 @@ async function save() {
         Rows: detail,
         RowsSnapshot: snapshot.value
       }), messageFormat('ERROR', 'E_0003', 'プロットの保存'));
-      selected.value = { ...selected.value, PlotId: saved.PlotId ?? selected.value?.PlotId, UpdateDate: String(saved.UpdateDate ?? selected.value?.UpdateDate ?? '') };
       success = true;
     });
     if (success && !disposed) await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', 'プロットの保存'));
@@ -439,8 +437,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    await load();
-    if (!disposed && selected.value?.PlotId) await openDetail(selected.value);
+    close();
+    if (!disposed) await load();
   }
 }
 

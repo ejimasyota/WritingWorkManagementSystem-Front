@@ -176,10 +176,6 @@ async function persist(endpoint: string, payload: Record<string, unknown>, opera
       await readWorkAccess(props.request, work.value?.WorkId);
       if (disposed) return;
       const saved = requireSuccess(await props.request<Record<string, unknown>>(endpoint, 'POST', payload), messageFormat('ERROR', 'E_0003', operation));
-      if (operation === '保存') {
-        if (endpoint === '/SaveWbsInfo.php') editingInfo.value = { ...editingInfo.value, ...payload, ...saved };
-        if (endpoint === '/SaveWbsTask.php') editingTask.value = { ...editingTask.value, ...payload, ...saved };
-      }
       completed = true;
       await read(endpoint === '/SaveWbsInfo.php' ? saved.WbsId ?? id : id);
     });
@@ -229,13 +225,13 @@ async function saveInfo() {
     fields.focus(Object.keys(errors.value)[0]!);
     return;
   }
-  await persist('/SaveWbsInfo.php', {
+  if (await persist('/SaveWbsInfo.php', {
     ...values,
     WbsId: editingInfo.value?.WbsId ?? null,
     UpdateDate: editingInfo.value?.UpdateDate ?? null,
     StartDate: start,
     EndDate: end
-  }, '保存', null);
+  }, '保存', null)) infoOpen.value = false;
 }
 
 function openTask(row: WorkSettingRow | null = null) {
@@ -302,7 +298,7 @@ async function saveTask() {
     EndDate: end,
     AssigneeIds: ids
   });
-  await persist('/SaveWbsTask.php', payload, '保存', selected.value.WbsId);
+  if (await persist('/SaveWbsTask.php', payload, '保存', selected.value.WbsId)) taskOpen.value = false;
 }
 
 async function removeInfo() {

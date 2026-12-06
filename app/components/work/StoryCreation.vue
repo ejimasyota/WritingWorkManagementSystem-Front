@@ -494,11 +494,10 @@ async function save() {
   }
   busy.value = true;
   let success = false;
-  let saved: Record<string, unknown> = {};
   try {
     await spinner.run(async () => {
       if (!(await verifyAccess()) || disposed) return;
-      saved = requireSuccess(await props.request<Record<string, unknown>>('/SaveStory.php', 'POST', {
+      requireSuccess(await props.request('/SaveStory.php', 'POST', {
         Mode: 'bundle',
         StoryId: selected.value?.StoryId ?? null,
         UpdateDate: selected.value?.UpdateDate ?? null,
@@ -508,7 +507,6 @@ async function save() {
         Rows: detail,
         RowsSnapshot: snapshot.value
       }), messageFormat('ERROR', 'E_0003', 'ストーリーの保存'));
-      selected.value = { ...selected.value, StoryId: saved.StoryId ?? selected.value?.StoryId, UpdateDate: String(saved.UpdateDate ?? selected.value?.UpdateDate ?? '') };
       success = true;
     });
     if (success && !disposed) await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', 'ストーリーの保存'));
@@ -518,8 +516,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    await load();
-    if (!disposed && selected.value?.StoryId) await openDetail(selected.value);
+    close();
+    if (!disposed) await load();
   }
 }
 

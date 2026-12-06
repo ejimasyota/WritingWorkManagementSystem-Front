@@ -75,7 +75,7 @@ const columns: TableColumn[] = [{
   format: (value, row) => narrativeText({
     Content: value,
     Monologue: row.Monologue
-  }, 'Exchange'),
+  }, 'Serif'),
   "label": "セリフ内容",
   "sortable": true,
   "filterable": false

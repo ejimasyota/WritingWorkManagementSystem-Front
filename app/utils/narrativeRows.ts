@@ -37,14 +37,16 @@ export function dragNarrativeRow(rows: NarrativeDraftRow[], source: number, targ
 }
 
 /** 保存前のカードも保存済みの行と同じ本文形式で表示する。動作描写を括弧で加工しない。 */
-export function narrativeText(row: Record<string, unknown>, kind: 'Story' | 'Exchange', serifs: Record<string, unknown>[] = []): string {
+export function narrativeText(row: Record<string, unknown>, kind: 'Story' | 'Exchange' | 'Serif', serifs: Record<string, unknown>[] = []): string {
   const content = String(row.Content || '');
   if (row.ActionLine) return content;
-  if (kind === 'Exchange') {
-    const master = serifs.find(item => String(item.SerifId) === String(row.SerifId));
-    const text = String(master?.Content ?? row.SerifContent ?? content);
+  if (kind !== 'Story') {
+    const master = row.SerifId ? serifs.find(item => String(item.SerifId) === String(row.SerifId)) : undefined;
+    const text = row.SerifId ? String(master?.Content ?? row.SerifContent ?? content) : content;
     const monologue = row.SerifId ? master?.Monologue ?? row.SerifMonologue ?? row.Monologue : row.Monologue;
-    return monologue ? '（' + text.replace(/^（(.*)）$/us, '$1') + '）' : text;
+    if (monologue) return '（' + text.replace(/^（(.*)）$/us, '$1') + '）';
+    if (kind === 'Serif' || !text.trim() || /^「.*」$/su.test(text.trim())) return text;
+    return '「' + text + '」';
   }
   if (!row.Narrator && !row.NarratorCharaId) return content;
   const inner = content.replace(/^[「(（]/u, '').replace(/[」)）]$/u, '');
