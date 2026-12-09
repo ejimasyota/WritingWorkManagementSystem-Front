@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import WorkNameSearch from './WorkNameSearch.vue';
+import NarrativeSpeakerField from './NarrativeSpeakerField.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useInputFields } from '../../composables/useInputFields';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
@@ -96,6 +97,7 @@ const characterOptions = computed(() => [{
   label: String(row.CharaName)
 }))]);
 const rowFields = useInputFields();
+const speakerField = ref<InstanceType<typeof NarrativeSpeakerField>>();
 const rowOpened = ref(false);
 const editingRow = ref<NarrativeDraftRow | null>(null);
 const rowRevision = ref(0);
@@ -104,7 +106,6 @@ const rowForm = reactive({
   IndexNum: '1',
   Content: '',
   ActionLine: false,
-  SpeakerFree: false,
   NarratorCharaId: '',
   Narrator: '',
   Monologue: false
@@ -195,7 +196,6 @@ function localRow(row: Record<string, unknown> = {}): NarrativeDraftRow {
     NarratorCharaId: String(row.NarratorCharaId || ''),
     Narrator: String(row.Narrator || ''),
     Monologue: !!row.Monologue,
-    SpeakerFree: !!row.Narrator && !row.NarratorCharaId
   };
 }
 
@@ -292,7 +292,6 @@ function openRow(row: NarrativeDraftRow | null) {
     IndexNum: '1',
     Content: '',
     ActionLine: false,
-    SpeakerFree: false,
     NarratorCharaId: '',
     Narrator: '',
     Monologue: false
@@ -318,6 +317,8 @@ function changeRowField(key: keyof typeof rowForm) {
 async function commitRow() {
   if (!canEdit.value || busy.value) return;
   const values = rowFields.getValues(rowForm);
+  const speaker = values.ActionLine ? undefined : speakerField.value?.getSelection();
+  if (speaker && !speaker.valid) return;
   rowErrors.value = {};
   if (!/^\d+$/.test(values.IndexNum) || Number(values.IndexNum) < 1) rowErrors.value.IndexNum = messageFormat('ERROR', 'E_0001', '並び順');
   if (!values.Content.trim()) rowErrors.value.Content = messageFormat('ERROR', 'E_0001', '内容');
@@ -332,7 +333,9 @@ async function commitRow() {
     ...editingRow.value,
     ...values
   };
-  if (values.SpeakerFree) value.NarratorCharaId = null;else value.Narrator = null;
+  value.NarratorCharaId = speaker?.characterId || null;
+  value.Narrator = speaker?.name || null;
+  value.RegisterSpeaker = speaker?.register ?? false;
   if (values.ActionLine) {
     value.Monologue = false;
     value.Content = values.Content;
@@ -499,6 +502,7 @@ async function save() {
       if (!(await verifyAccess()) || disposed) return;
       requireSuccess(await props.request('/SaveStory.php', 'POST', {
         Mode: 'bundle',
+        WorkId: work.value?.WorkId,
         StoryId: selected.value?.StoryId ?? null,
         UpdateDate: selected.value?.UpdateDate ?? null,
         StoryName: values.Name,
@@ -792,26 +796,18 @@ onMounted(async () => {
           :error="rowErrors.IndexNum"
          />
         <div v-show="!rowForm.ActionLine">
-          <ToogleComponent
-            :ref="el=>rowFields.register('SpeakerFree',el,rowForm.SpeakerFree)"
-            label="発言者を自由入力"
-            :readonly="!canEdit"
-            @value-change="changeRowField('SpeakerFree')"
-           />
-          <TextFieldComponent
-            v-show="rowForm.SpeakerFree"
-            :ref="el=>rowFields.register('Narrator',el,rowForm.Narrator)"
+          <NarrativeSpeakerField
+            ref="speakerField"
+            :request="request"
+            :dialogs="dialogs"
+            :work-id="work?.WorkId || ''"
             label="語り手"
-            :maxlength="255"
+            :characters="characterOptions"
+            :name="rowForm.Narrator"
+            :character-id="rowForm.NarratorCharaId"
+            :register="editingRow?.RegisterSpeaker === true"
             :readonly="!canEdit"
-           />
-          <SelectBoxComponent
-            v-show="!rowForm.SpeakerFree"
-            :ref="el=>rowFields.register('NarratorCharaId',el,rowForm.NarratorCharaId)"
-            label="語り手"
-            :options="characterOptions"
-            :readonly="!canEdit"
-           />
+          />
           <div class="NarrativeContentControls">
             <CheckBoxComponent
               :ref="el=>rowFields.register('Monologue',el,rowForm.Monologue)"
