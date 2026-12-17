@@ -216,6 +216,14 @@ for(const [kind,label] of [['Story','ストーリー'],['Plot','プロット'],[
     return api(url,method,payload);
   };
   const view=mount(kind==='Exchange'?'ExchangeSetting':kind+'Creation',{request,dialogs,isAdmin:false});await settle();
+  const metadata=view.find('TableComponent').props.columns.filter(column=>column.meta);
+  assert.deepEqual(metadata.map(column=>column.key),['RegistDate','RowUpdateDate','RegistUser','RowUpdateUser']);
+  const preview=mount('TableComponent',{columns:metadata,rows:[{id:1,RegistUser:'作成者',RowUpdateUser:'行更新者',UpdateUser:'親更新者'}]});
+  await settle();
+  assert.equal(preview.nodes().filter(el=>el.tag==='th').length,4);
+  preview.state.hideMeta=true;await settle();
+  assert.equal(preview.nodes().filter(el=>el.tag==='th').length,0);
+  preview.close();
   const cards=()=>view.nodes().filter(el=>el.tag==='div'&&String(el.props.class).split(/\s+/).includes('StoryItem'));
   const text=el=>el.text+el.children.map(text).join('');
   const editCard=async(index)=>{cards()[index].props.onClick();await settle();};
@@ -243,7 +251,11 @@ for(const [kind,label] of [['Story','ストーリー'],['Plot','プロット'],[
   fail=false;await click(view.buttons('SaveButton')[0]);
   assert.equal(get(view.field(label+'名')), '登録済み', '保存後も同じダイアログで採番済みデータを編集できる');
   await editCard(0);
-  if(kind!=='Plot') set(view.find('CheckBoxComponent',p=>p.label==='回想内のセリフとして扱う'),true);
+  if(kind!=='Plot') {
+    assert.deepEqual(view.nodes().filter(el=>el.tag==='h3' && el.props.class==='FormSectionTitle').map(el=>el.text).slice(-3),['基本','発言者','内容']);
+    assert.ok(view.find('ToogleComponent',p=>p.label==='モノローグ'));
+    set(view.find('ToogleComponent',p=>p.label==='回想内のセリフとして扱う'),true);
+  }
   set(view.find('TextAreaComponent',p=>p.label==='内容'),'行変更');await commit();await click(view.buttons('SaveButton')[0]);
   if(kind!=='Plot')assert.equal(writes.at(-1).payload.Rows[0].Flashback,true);
   assert.equal(writes.at(-1).payload[kind+'Id'],1);
@@ -422,16 +434,43 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  };
  const view=mount('DisplayOrderSetting',{request,isAdmin:false,dialogs:{...dialogs,confirm:async()=>{confirms++;return false;}}});
  await settle();
- await click(view.buttons("SecondaryButton ButtonSmall").slice(-6)[1]);
+ async function drag(from,to) {
+   const handles=view.nodes().filter(el=>el.tag==='td' && el.props.draggable);
+   handles[from].props.onDragstart();
+   handles[to].parent.props.onDrop({preventDefault(){}});
+   handles[from].props.onDragend();
+   await settle();
+ }
+ await drag(0,1);
+ assert.deepEqual(view.all().filter(item=>item.type.__name==='TextFieldComponent' && item.props.numericOnly).map(get),['1','2','']);
  const target=view.find('SelectBoxComponent');
  set(target,'Team');target.emit('value-change');await settle();
  assert.equal(confirms,1);assert.equal(get(target),'Character');
- const first=view.find('TextFieldComponent');
- assert.equal(get(first),'1');
- set(first,'4');first.emit('value-change');await settle();
+ const inputs=()=>view.all().filter(item=>item.type.__name==='TextFieldComponent' && item.props.numericOnly);
+ async function editOrder(i,value,blur=true) {
+   const field=inputs()[i];
+   set(field,value);field.emit('value-change');await settle();
+   if(blur)field.attrs.onBlur();
+   await settle();
+ }
+ const names=()=>view.nodes().filter(el=>el.tag==='td' && el.props.draggable).map(el=>el.text);
+ await editOrder(0,'10');
+ assert.deepEqual(names(),['A','B','C']);
+ assert.deepEqual(inputs().map(get),['1','2','']);
+ await editOrder(2,'1');
+ assert.deepEqual(names(),['C','A','B']);
+ await editOrder(1,'');
+ assert.deepEqual(names(),['C','B','A']);
+ await editOrder(1,'');
+ assert.deepEqual(names(),['C','A','B']);
+ assert.deepEqual(inputs().map(get),['1','','']);
+ await editOrder(0,'');
+ await editOrder(2,'999');
+ assert.deepEqual(inputs().map(get),['1','','']);
+ await editOrder(1,'1',false);
  await click(view.buttons('SuccessButton')[0]);
  assert.equal(payload.Version,'v1');
- assert.deepEqual(payload.Orders.map(r=>[r.Id,r.DisplayOrder]),[['B',4],['A',2],['C',null]]);
+ assert.deepEqual(payload.Orders.map(r=>[r.Id,r.DisplayOrder]),[['A',1],['C',2],['B',null]]);
  assert.equal(view.buttons('SuccessButton')[0].props.disabled,true);
  view.close();
 }

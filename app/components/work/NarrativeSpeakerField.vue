@@ -15,6 +15,8 @@ const props = defineProps<{
   name: string;
   characterId: string;
   flashback?: boolean;
+  flashbackToggle?: boolean;
+  hideManageButton?: boolean;
   register?: boolean;
   readonly?: boolean;
 }>();
@@ -110,13 +112,21 @@ async function update(operation: 'rename' | 'delete') {
   }
 }
 
-defineExpose({ getSelection });
+defineExpose({ getSelection, manage, busy });
 </script>
 
 <template>
   <div>
     <div class="NarrativeContentControls">
+      <ToogleComponent
+        v-if="flashbackToggle"
+        :ref="el => fields.register('flashback', el, !!flashback)"
+        :label-width="196"
+        label="回想内のセリフとして扱う"
+        :readonly="readonly"
+      />
       <CheckBoxComponent
+        v-else
         :ref="el => fields.register('flashback', el, !!flashback)"
         :label-width="196"
         label="回想内のセリフとして扱う"
@@ -136,7 +146,7 @@ defineExpose({ getSelection });
         :readonly="readonly"
         @value-change="toggleMode('preset')"
       />
-      <ButtonComponent v-if="!readonly" :disabled="busy" variant="SecondaryButton ButtonSmall" @click="manage">
+      <ButtonComponent v-if="!readonly && !hideManageButton" :disabled="busy" variant="SecondaryButton ButtonSmall" @click="manage">
         汎用キャラの管理
       </ButtonComponent>
     </div>
@@ -151,6 +161,7 @@ defineExpose({ getSelection });
     <CheckBoxComponent
       v-show="!readonly && mode === 'free'"
       :ref="el => fields.register('register', el, !!register)"
+      :label-width="208"
       label="汎用キャラとして登録する"
     />
     <SelectBoxComponent

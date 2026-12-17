@@ -9,7 +9,7 @@ import type { WorkInfo } from '../../types/work';
 import type { WorkSettingRow } from '../../types/workSettings';
 import type { NarrativeDraftRow } from '../../types/narrative';
 import type { PageDialogs } from '../../composables/usePageDialogs';
-import type { TableColumn } from '../../composables/tableData';
+import { narrativeMetadataColumns, type TableColumn } from '../../composables/tableData';
 import { readWorkAccess } from '../../utils/workAccess';
 import { requireSuccess, reportBackendError } from '../../utils/backend';
 import { messageFormat } from '../../utils/messages';
@@ -96,7 +96,7 @@ const columns: TableColumn[] = [{
   label: '登録行数',
   sortable: true,
   type: 'number'
-}];
+}, ...narrativeMetadataColumns()];
 
 async function verifyAccess() {
   const access = await readWorkAccess(props.request, work.value?.WorkId);
@@ -684,24 +684,30 @@ onMounted(async () => {
       @close="closeRow"
     >
       <div :key="rowRevision">
-        <ToogleComponent
-          :ref="el=>rowFields.register('ActionLine',el,rowForm.ActionLine)"
-          label="動詞を入力する"
-          :readonly="!canEdit"
-          @value-change="changeRowField('ActionLine')"
-         />
-        <TextFieldComponent
-          :ref="el=>rowFields.register('IndexNum',el,rowForm.IndexNum)"
-          label="並び順"
-          numeric-only
-          :maxlength="10"
-          required
-          :readonly="!canEdit"
-          :error="rowErrors.IndexNum"
-         />
-        <div v-show="!rowForm.ActionLine">
+        <section class="FormSection" aria-label="基本">
+          <h3 class="FormSectionTitle">基本</h3>
+          <ToogleComponent
+            :ref="el=>rowFields.register('ActionLine',el,rowForm.ActionLine)"
+            label="動詞を入力する"
+            :readonly="!canEdit"
+            @value-change="changeRowField('ActionLine')"
+           />
+          <TextFieldComponent
+            :ref="el=>rowFields.register('IndexNum',el,rowForm.IndexNum)"
+            label="並び順"
+            numeric-only
+            :maxlength="10"
+            required
+            :readonly="!canEdit"
+            :error="rowErrors.IndexNum"
+           />
+        </section>
+        <section v-show="!rowForm.ActionLine" class="FormSection" aria-label="発言者">
+          <h3 class="FormSectionTitle">発言者</h3>
           <NarrativeSpeakerField
             ref="speakerField"
+            flashback-toggle
+            hide-manage-button
             :request="request"
             :dialogs="dialogs"
             :work-id="work?.WorkId || ''"
@@ -713,45 +719,47 @@ onMounted(async () => {
             :register="editingRow?.RegisterSpeaker === true"
             :readonly="!canEdit"
           />
-          <SelectBoxComponent
-            v-show="!rowForm.ContentFree"
-            :ref="el=>rowFields.register('SerifId',el,rowForm.SerifId)"
-            label="セリフ"
-            :error="rowErrors.SerifId"
-            @value-change="changeRowField('SerifId')"
-            :options="[{value:'',label:''},...serifs.map(item=>({value:String(item.SerifId),label:String(item.Content)}))]"
-            :readonly="!canEdit"
-           />
-          <TextFieldComponent
-            :ref="el=>rowFields.register('Feeling',el,rowForm.Feeling)"
-            label="心境"
-            text-area-flg
-            :readonly="!canEdit"
-           />
-          <div class="NarrativeContentControls">
-            <CheckBoxComponent
-              :ref="el=>rowFields.register('Monologue',el,rowForm.Monologue)"
-              inline
-              aria-label="モノローグ"
-              :readonly="!canEdit || !rowForm.ContentFree"
-            >モノローグ</CheckBoxComponent>
-            <ToogleComponent
-              :ref="el=>rowFields.register('ContentFree',el,rowForm.ContentFree)"
-              inline
-              aria-label="セリフを自由入力"
-              wrapper-class="CheckboxWrapper"
+        </section>
+        <section class="FormSection" aria-label="内容">
+          <h3 class="FormSectionTitle">内容</h3>
+          <div v-show="!rowForm.ActionLine">
+            <TextFieldComponent
+              :ref="el=>rowFields.register('Feeling',el,rowForm.Feeling)"
+              label="心境"
+              text-area-flg
               :readonly="!canEdit"
-              @value-change="changeRowField('ContentFree')"
-            >セリフを自由入力</ToogleComponent>
+             />
+            <div class="NarrativeContentControls">
+              <ToogleComponent
+                :ref="el=>rowFields.register('Monologue',el,rowForm.Monologue)"
+                label="モノローグ"
+                :readonly="!canEdit || !rowForm.ContentFree"
+              />
+              <ToogleComponent
+                :ref="el=>rowFields.register('ContentFree',el,rowForm.ContentFree)"
+                label="セリフを自由入力"
+                :readonly="!canEdit"
+                @value-change="changeRowField('ContentFree')"
+              />
+            </div>
+            <SelectBoxComponent
+              v-show="!rowForm.ContentFree"
+              :ref="el=>rowFields.register('SerifId',el,rowForm.SerifId)"
+              label="セリフ"
+              :error="rowErrors.SerifId"
+              @value-change="changeRowField('SerifId')"
+              :options="[{value:'',label:''},...serifs.map(item=>({value:String(item.SerifId),label:String(item.Content)}))]"
+              :readonly="!canEdit"
+             />
           </div>
-        </div>
-        <TextAreaComponent
-          :ref="el=>rowFields.register('Content',el,rowForm.Content)"
-          label="内容"
-          :readonly="!canEdit || (!rowForm.ActionLine && !rowForm.ContentFree)"
-          :required="rowForm.ActionLine || rowForm.ContentFree"
-          :error="rowErrors.Content"
-         />
+          <TextAreaComponent
+            :ref="el=>rowFields.register('Content',el,rowForm.Content)"
+            label="内容"
+            :readonly="!canEdit || (!rowForm.ActionLine && !rowForm.ContentFree)"
+            :required="rowForm.ActionLine || rowForm.ContentFree"
+            :error="rowErrors.Content"
+           />
+        </section>
       </div>
       <template #actions>
         <ButtonComponent
@@ -759,6 +767,12 @@ onMounted(async () => {
           variant="CloseButton"
           @click="closeRow"
         >閉じる</ButtonComponent>
+        <ButtonComponent
+          v-if="canEdit && !rowForm.ActionLine"
+          variant="SecondaryButton"
+          :disabled="speakerField?.busy"
+          @click="speakerField?.manage()"
+        >汎用キャラの管理</ButtonComponent>
         <template v-if="canEdit">
           <ButtonComponent
             v-if="editingRow"

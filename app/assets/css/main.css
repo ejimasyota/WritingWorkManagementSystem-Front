@@ -5258,7 +5258,7 @@ body.DarkMode .MobileDropdownItem:hover { background: #2a2a4e; }
 .EmptyTableCell { text-align: center; color: #999; }
 .CenteredDialogActions { justify-content: center; }
 .DialogMessage { white-space: pre-wrap; }
-.InputAreaDialogText { min-height: 200px; }
+.TextAreaForm.InputAreaDialogText { height: clamp(240px, 48dvh, 520px); min-height: 200px; }
 .DatePickerMode { margin-bottom: 15px; }
 .ImageDialogContent { text-align: center; }
 .ImageDialogImage { border-radius: 8px; max-width: 100%; max-height: 60vh; object-fit: contain; }

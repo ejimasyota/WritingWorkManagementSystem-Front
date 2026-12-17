@@ -8,7 +8,7 @@ import type { WorkInfo } from '../../types/work';
 import type { WorkSettingRow } from '../../types/workSettings';
 import type { NarrativeDraftRow } from '../../types/narrative';
 import type { PageDialogs } from '../../composables/usePageDialogs';
-import type { TableColumn } from '../../composables/tableData';
+import { narrativeMetadataColumns, type TableColumn } from '../../composables/tableData';
 import { readWorkAccess } from '../../utils/workAccess';
 import { requireSuccess, reportBackendError } from '../../utils/backend';
 import { messageFormat } from '../../utils/messages';
@@ -117,7 +117,7 @@ const columns: TableColumn[] = [{
   label: '登録行数',
   sortable: true,
   type: 'number'
-}];
+}, ...narrativeMetadataColumns()];
 
 async function verifyAccess() {
   const access = await readWorkAccess(props.request, work.value?.WorkId);

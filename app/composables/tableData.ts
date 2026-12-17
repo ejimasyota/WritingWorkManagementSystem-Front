@@ -96,3 +96,12 @@ export function metadataColumns(): TableColumn[] {
     { key: 'UpdateUser', label: '更新者', sortable: true, filterable: true, meta: true, style: { minWidth: '250px' } },
   ];
 }
+
+// 親の UpdateDate は保存時の競合検知に残し、一覧の更新欄だけ行の情報を使う。
+export function narrativeMetadataColumns(): TableColumn[] {
+  return metadataColumns().map(column =>
+    column.key === 'UpdateDate' || column.key === 'UpdateUser'
+      ? { ...column, key: 'Row' + column.key }
+      : column
+  );
+}

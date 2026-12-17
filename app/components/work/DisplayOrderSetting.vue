@@ -44,6 +44,7 @@ const dirty = computed(() => rows.value.some((r, i) => {
 }));
 trackNavigation(() => dirty.value);
 let disposed = false;
+let pending: Row | undefined;
 let dragging: number | null = null;
 onBeforeUnmount(() => { disposed = true; });
 
@@ -51,6 +52,7 @@ function sync() {
   for (const row of rows.value) fields.setValue('order-' + row.Id, String(row.DisplayOrder ?? ''));
 }
 function restore() {
+  pending = undefined;
   rows.value = (saved.value?.Rows ?? []).map(row => ({ ...row }));
   sync();
 }
@@ -93,30 +95,51 @@ onMounted(() => requestOrder(master.value));
 function edit(row: Row) {
   const value = fields.getValue('order-' + row.Id, '');
   row.DisplayOrder = value === '' ? null : Number(value);
+  pending = row;
+}
+
+// 指定済みの行は現在の並びを保ち、未指定の行だけ名前順に戻す。
+function renumber(ordered: Row[]) {
+  const assigned = new Set(ordered);
+  const remaining = rows.value.filter(row => !assigned.has(row))
+    .sort((a, b) => a.NameRank - b.NameRank);
+  ordered.forEach((row, index) => { row.DisplayOrder = index + 1; });
+  rows.value = [...ordered, ...remaining];
+  pending = undefined;
+  sync();
+}
+function commit(row: Row) {
+  if (pending !== row || row.DisplayOrder === 0) return;
+  const ordered = rows.value.filter(item => item !== row && !!item.DisplayOrder);
+  if (row.DisplayOrder !== null) {
+    ordered.splice(Math.min(row.DisplayOrder - 1, ordered.length), 0, row);
+  }
+  renumber(ordered);
 }
 function saveOrder() {
-  const invalid = rows.value.find(row => row.DisplayOrder !== null && (row.DisplayOrder < 1 || row.DisplayOrder > 2147483647));
+  const invalid = rows.value.find(row => row.DisplayOrder === 0);
   if (invalid) {
     fields.focus('order-' + invalid.Id);
-    return props.dialogs.error('表示順には1～2147483647の整数を入力してください。');
+    return props.dialogs.error('表示順には1以上の整数を入力してください。');
   }
-  return requestOrder(master.value, true);
+  if (pending) commit(pending);
+  else renumber(rows.value.filter(row => row.DisplayOrder !== null));
+  if (dirty.value) return requestOrder(master.value, true);
 }
 function sortBy(key: 'NameRank' | 'CreatedRank') {
+  pending = undefined;
   rows.value.sort((a, b) => a[key] - b[key]);
   rows.value.forEach((r, i) => { r.DisplayOrder = key === 'NameRank' ? null : i + 1; });
   sync();
 }
 function move(from: number | null, to: number) {
-  if (!editable.value || from === null || from === to || to < 0 || to >= rows.value.length) return;
+  if (!editable.value || rows.value.some(item => item.DisplayOrder === 0) || from === null || from === to || to < 0 || to >= rows.value.length) return;
   const [row] = rows.value.splice(from, 1);
   if (!row) return;
   rows.value.splice(to, 0, row);
-  // 移動後も末尾の未指定行は名前順に追従させる。
-  let last = Math.max(from, to);
-  rows.value.forEach((r, i) => { if (r.DisplayOrder !== null) last = Math.max(last, i); });
-  rows.value.forEach((r, i) => { if (i <= last) r.DisplayOrder = i + 1; });
-  sync();
+  // 未指定の範囲にドロップした場合も、その位置までは番号を付ける。
+  const ordered = rows.value.filter((item, index) => index <= to || item.DisplayOrder !== null);
+  renumber(ordered);
 }
 </script>
 
@@ -133,22 +156,17 @@ function move(from: number | null, to: number) {
         <ButtonComponent variant="SuccessButton" :disabled="busy || !dirty" @click="saveOrder">保存</ButtonComponent>
       </div>
     </div>
-    <p>保存すると、表示順の小さいものから先に表示します。同じ番号と空欄はそれぞれ名前順で、空欄は最後に並びます。</p>
-    <p v-if="editable">上下ボタンやドラッグで移動すると、移動範囲までと番号指定済みの行に連番を振り直します。</p>
     <div class="TableContainer OrderTable">
       <table class="DataTable">
-        <thead><tr><th>表示順</th><th>名前</th><th v-if="isAdmin || access?.isCreator">移動</th></tr></thead>
+        <thead><tr><th>表示順</th><th>名前</th></tr></thead>
         <tbody :key="master">
           <tr v-for="(row, i) in rows" :key="row.Id" @dragover.prevent @drop.prevent="move(dragging, i)">
             <td data-label="表示順">
               <TextFieldComponent :ref="el => fields.register('order-' + row.Id, el, String(row.DisplayOrder ?? ''))"
-                inline numeric-only :aria-label="row.Name + 'の表示順'" :maxlength="10" :readonly="!editable" @value-change="edit(row)" />
+                inline numeric-only :aria-label="row.Name + 'の表示順'" :maxlength="10" :readonly="!editable" @value-change="edit(row)" @blur="commit(row)"
+                :error="row.DisplayOrder === 0 ? '1以上の整数を入力してください。' : ''" />
             </td>
             <td data-label="名前" :draggable="editable" @dragstart="dragging = i" @dragend="dragging = null">{{ row.Name || row.Id }}</td>
-            <td v-if="isAdmin || access?.isCreator" data-label="移動">
-              <ButtonComponent variant="SecondaryButton ButtonSmall" :disabled="busy || i === 0" @click="move(i, i - 1)">上へ</ButtonComponent>
-              <ButtonComponent variant="SecondaryButton ButtonSmall" :disabled="busy || i === rows.length - 1" @click="move(i, i + 1)">下へ</ButtonComponent>
-            </td>
           </tr>
         </tbody>
       </table>
@@ -160,17 +178,16 @@ function move(from: number | null, to: number) {
 <style scoped>
 .OrderTools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .OrderTools > :first-child { width: min(100%, 320px); }
-.OrderTable { max-height: 60vh; overflow: auto; }
+.OrderTable { margin-top: 12px; max-height: 60vh; overflow: auto; }
 .OrderTable th { position: sticky; top: 0; z-index: 1; }
 .OrderTable th:first-child { width: 9rem; }
-.OrderTable th:nth-child(3) { width: 11rem; }
 .OrderTable td[draggable=true] { cursor: grab; }
 .OrderTools > .ButtonGroup { margin: 0; flex-wrap: wrap; }
 .OrderTools :deep(.FormGroup) { margin: 0; }
 .OrderTools { --control-height: 36px; }
 .OrderTable { --control-height: 32px; }
 .OrderTools :deep(:is(.SelectForm, .InputForm, .ButtonClass)),
-.OrderTable :deep(:is(.InputForm, .ButtonClass.ButtonSmall)) {
+.OrderTable :deep(.InputForm) {
   box-sizing: border-box;
   height: var(--control-height);
   min-height: var(--control-height);
