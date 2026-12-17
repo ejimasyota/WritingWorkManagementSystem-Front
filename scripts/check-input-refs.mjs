@@ -4,7 +4,7 @@ import { modules } from './test-support.mjs';
 const names = ['TextFieldComponent','SelectBoxComponent','TextAreaComponent','ButtonComponent','CheckBoxComponent','RadioButtonComponent','ToogleComponent','FieldFrame','EntryTableEditor','ImageListEditor','RelatedItemsEditor','WorkCreateDialog','ExportSettingsDialog','DialogSectionNavigation','TableComponent'];
 const entries = Object.fromEntries(names.map(name=>[name,'app/components/'+name+'.vue']));
 Object.assign(entries, { AffiliationEditor:'app/components/work/character/AffiliationEditor.vue', CommonInfo:'app/components/work/CommonInfo.vue', StoryCreation:'app/components/work/StoryCreation.vue', PlotCreation:'app/components/work/PlotCreation.vue', ExchangeSetting:'app/components/work/ExchangeSetting.vue', MoveSetting:'app/components/work/MoveSetting.vue',SerifSetting:'app/components/work/SerifSetting.vue', CharacterList:'app/components/work/character/CharacterList.vue', TimelineSetting:'app/components/work/TimelineSetting.vue', Wbs:'app/components/work/Wbs.vue', KeywordSearch:'app/components/work/KeywordSearch.vue', WorkPage:'app/pages/work/index.vue' });
-Object.assign(entries, Object.fromEntries(['BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
+Object.assign(entries, Object.fromEntries(['DisplayOrderSetting', 'BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
 const {guards:dialogGuards,...testedComponents}=await modules({...entries,guards:'app/composables/useDiscardGuard.ts'},{stubLayout:true});
 const components = {...testedComponents, ...await modules({UtilLayout:'app/layouts/UtilLayout.vue'})};
 const states = new Map();
@@ -410,6 +410,32 @@ for (const [screen,kind,id,label] of [
 }
 assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後にスピナーを残さない');
 
+// 並び順の移動、対象切替のキャンセル、空欄を含む保存。
+{
+ const Rows=['A','B','C'].map((Id,i)=>({Id,Name:Id,NameRank:i+1,CreatedRank:3-i,DisplayOrder:null}));
+ const reads=requestFor({'/DisplayOrder.php?WorkId=work&Master=Character':{Rows,Version:'v1'}});
+ let payload, confirms=0;
+ const request=async(url,method,data)=>{
+   if(method!=='POST')return reads(url);
+   payload=data;
+   return ok({Rows:data.Orders,Version:'v2'});
+ };
+ const view=mount('DisplayOrderSetting',{request,isAdmin:false,dialogs:{...dialogs,confirm:async()=>{confirms++;return false;}}});
+ await settle();
+ await click(view.buttons("SecondaryButton ButtonSmall").slice(-6)[1]);
+ const target=view.find('SelectBoxComponent');
+ set(target,'Team');target.emit('value-change');await settle();
+ assert.equal(confirms,1);assert.equal(get(target),'Character');
+ const first=view.find('TextFieldComponent');
+ assert.equal(get(first),'1');
+ set(first,'4');first.emit('value-change');await settle();
+ await click(view.buttons('SuccessButton')[0]);
+ assert.equal(payload.Version,'v1');
+ assert.deepEqual(payload.Orders.map(r=>[r.Id,r.DisplayOrder]),[['B',4],['A',2],['C',null]]);
+ assert.equal(view.buttons('SuccessButton')[0].props.disabled,true);
+ view.close();
+}
+
 // サイドバーの分類・順序と管理者権限を、実際の共通レイアウトで確認する。
 {
  const groups = view => view.nodes().filter(el=>el.tag==='section' && el.props.class==='SidebarGroup').map(section=>({
@@ -424,7 +450,7 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  assert.equal(groups(view)[0].ids.length,3);assert.equal(groups(view)[2].ids.length,2);assert.equal(groups(view)[3].ids.length,2);view.close();
  view=mount('UtilLayout',{menuType:'work'});await settle();
  assert.deepEqual(groups(view).map(group=>group.label),['設定管理','執筆管理','制作管理']);
- assert.deepEqual(groups(view).map(group=>group.ids.length),[18,8,5]);
- const ids=groups(view).flatMap(group=>group.ids);assert.equal(new Set(ids).size,31);view.close();
+ assert.deepEqual(groups(view).map(group=>group.ids.length),[18,9,5]);
+ const ids=groups(view).flatMap(group=>group.ids);assert.ok(groups(view)[1].ids.includes('MenuDisplayOrder'));assert.equal(new Set(ids).size,32);view.close();
 }
 console.log('Input ref regressions passed (genre, tag return, search, timeline, row dialogs/numbering/drag/cancel, narrative bundle/conflicts, serif monologue, column resizing, exports, readonly details, section navigation).');

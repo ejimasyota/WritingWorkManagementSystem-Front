@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectionOrder } from '../../utils/selectionOrder';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import type { BackendRequest } from '../../types/backend';
@@ -207,7 +208,7 @@ async function load() {
       if (!Array.isArray(biography) || !Array.isArray(character)) throw new Error(messageFormat('ERROR', 'E_0026'));
       if (disposed) return;
       rows.value = biography;
-      characters.value = character;
+      characters.value = selectionOrder(character);
       initialized.value = true;
       return true;
     });
@@ -353,7 +354,7 @@ async function showCharacter() {
       const results = await Promise.all(keys.map(async key => {
         const data = requireSuccess(await props.request<Record<string, Record<string, unknown>[]>>(`/Get${key}List.php`), messageFormat('ERROR', 'E_0003', 'キャラ詳細の取得'));
         if (!Array.isArray(data?.[key + 'List'])) throw new Error(messageFormat('ERROR', 'E_0026'));
-        return [key, data[key + 'List']] as const;
+        return [key, selectionOrder(data[key + 'List'])] as const;
       }));
       if (disposed) return;
       detailMasters.value = Object.fromEntries(results);

@@ -66,6 +66,7 @@ export const CONST_VARIABLE = {
     MenuTerm: { label: '作中用語', icon: 'fa-book-reader', section: '執筆管理' },
     MenuRelation: { label: '相関図作成', icon: 'fa-project-diagram', section: '執筆管理' },
     MenuTag: { label: 'タグマスタ', icon: 'fa-tags', section: '執筆管理' },
+    MenuDisplayOrder: { label: '並び順設定', icon: 'fa-sort', section: '執筆管理' },
     MenuImage: { label: '画像一覧', icon: 'fa-images', section: '執筆管理' },
     // 制作管理
     MenuReview: { label: '作品レビュー', icon: 'fa-star', section: '制作管理' },

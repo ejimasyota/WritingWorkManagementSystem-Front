@@ -405,7 +405,7 @@ function stageOptions(stages: CharacterMaster[]) {
       value: String(stage.StageId),
       label: names.join(' > ')
     };
-  }).sort((left, right) => left.label.localeCompare(right.label, 'ja'));
+  });
 }
 
 function characterOptions(key: string, fields: Record<string, string>, masters: CharacterMasters) {

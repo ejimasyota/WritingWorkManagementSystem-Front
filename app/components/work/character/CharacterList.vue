@@ -65,6 +65,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { selectionOrder } from '../../../utils/selectionOrder';
 import { restoreImages } from '../../../utils/imageData';
 import { affiliationLabel, parseAffiliations } from '../../../utils/affiliationData';
 import { computed, onBeforeUnmount, onMounted, ref, nextTick } from "vue";
@@ -257,7 +258,7 @@ async function loadMasters() {
       const list = data[`${key}List`];
       if (!Array.isArray(list))
         throw new Error(messageFormat("ERROR", "E_0030", key));
-      return [key, list] as const;
+      return [key, selectionOrder(list)] as const;
     }),
   );
   const next: CharacterMasters = {};
@@ -463,7 +464,7 @@ async function refreshTags() {
       if (!disposed)
         masters.value = {
           ...masters.value,
-          Tag: data.TagList,
+          Tag: selectionOrder(data.TagList),
         };
       return true;
     });

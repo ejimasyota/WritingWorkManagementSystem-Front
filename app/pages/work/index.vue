@@ -74,6 +74,7 @@ import CalendarSetting from "../../components/work/CalendarSetting.vue";
 import TimelineSetting from "../../components/work/TimelineSetting.vue";
 import ChapterSetting from "../../components/work/ChapterSetting.vue";
 import StageSetting from "../../components/work/StageSetting.vue";
+import DisplayOrderSetting from "../../components/work/DisplayOrderSetting.vue";
 import BuildSetting from "../../components/work/BuildSetting.vue";
 import PowerSetting from "../../components/work/PowerSetting.vue";
 import WeaponSetting from "../../components/work/WeaponSetting.vue";
@@ -121,6 +122,7 @@ const route = useRoute();
 // 表示する部品の登録だけを行う。初期化・入力制御は各.vueが担当する。
 const workViews: Record<WorkMenuId, Component> = {
   MenuWorkInfo: WorkCommonInfo,
+  MenuDisplayOrder: DisplayOrderSetting,
   MenuCharacter: CharacterList,
   MenuOrganization: OrganizationSetting,
   MenuTeam: TeamSetting,

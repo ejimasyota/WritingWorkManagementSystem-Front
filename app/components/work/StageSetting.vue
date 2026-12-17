@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectionOrder } from '../../utils/selectionOrder';
 import { buildHierarchy, descendantIds, hierarchyPath } from '../../utils/hierarchy';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
@@ -89,10 +90,10 @@ const ParentStageIdOptions = computed(() => {
   return [{
     value: '',
     label: ''
-  }, ...rows.value.filter(row => !excluded.has(String(row.StageId))).map(row => ({
+  }, ...selectionOrder(rows.value).filter(row => !excluded.has(String(row.StageId))).map(row => ({
     value: String(row.StageId),
     label: hierarchyPath(rows.value, 'StageId', 'ParentStageId', 'StageName', row.StageId)
-  })).sort((a, b) => a.label.localeCompare(b.label, 'ja'))];
+  }))];
 });
 const roots = computed(() => buildHierarchy([...rows.value].sort((a, b) => String(a.StageName).localeCompare(String(b.StageName), 'ja')), 'StageId', 'ParentStageId'));
 const columns: TableColumn[] = [{

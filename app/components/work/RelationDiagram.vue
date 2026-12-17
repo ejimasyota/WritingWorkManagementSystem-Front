@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selectionOrder } from '../../utils/selectionOrder';
 import { trackNavigation } from '../../composables/useDiscardGuard';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
 import type { BackendRequest } from '../../types/backend';
@@ -466,8 +467,8 @@ async function openGroup(row: RelationObject | null = null) {
       }>('/GetTeamList.php'), messageFormat('ERROR', 'E_0003', 'チームの取得'));
       if (!Array.isArray(org?.OrganizationList) || !Array.isArray(team?.TeamList)) throw new Error(messageFormat('ERROR', 'E_0026'));
       if (disposed) return;
-      organizations.value = org.OrganizationList;
-      teams.value = team.TeamList;
+      organizations.value = selectionOrder(org.OrganizationList);
+      teams.value = selectionOrder(team.TeamList);
       editingGroup.value = row;
       groupSource.value = row?.OrgIdGrpName ? 'org' : row?.TeamIdGrpName ? 'team' : 'none';
       Object.assign(groupForm, {
