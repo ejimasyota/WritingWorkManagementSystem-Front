@@ -84,6 +84,7 @@ import TagSetting from "../../components/work/TagSetting.vue";
 import ExchangeSetting from "../../components/work/ExchangeSetting.vue";
 import SerifSetting from "../../components/work/SerifSetting.vue";
 import RelationDiagram from "../../components/work/RelationDiagram.vue";
+import RelationMasterSetting from "../../components/work/RelationMasterSetting.vue";
 import StoryCreation from "../../components/work/StoryCreation.vue";
 import PlotCreation from "../../components/work/PlotCreation.vue";
 import ClueSetting from "../../components/work/ClueSetting.vue";
@@ -143,6 +144,7 @@ const workViews: Record<WorkMenuId, Component> = {
   MenuSerif: SerifSetting,
   MenuExchange: ExchangeSetting,
   MenuRelation: RelationDiagram,
+  MenuRelationMaster: RelationMasterSetting,
   MenuStory: StoryCreation,
   MenuPlot: PlotCreation,
   MenuClue: ClueSetting,

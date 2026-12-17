@@ -19,3 +19,12 @@ export interface RelationLine extends Record<string, unknown> {
   Color: string;
   UpdateDate?: string;
 }
+
+export interface RelationMasterRow extends Record<string, unknown> {
+  RelationMasterId: string;
+  Basic: boolean;
+  LineType: number;
+  RelationType: string;
+  Color: string;
+  UpdateDate?: string;
+}

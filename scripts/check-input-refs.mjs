@@ -4,7 +4,7 @@ import { modules } from './test-support.mjs';
 const names = ['TextFieldComponent','SelectBoxComponent','TextAreaComponent','ButtonComponent','CheckBoxComponent','RadioButtonComponent','ToogleComponent','FieldFrame','EntryTableEditor','ImageListEditor','RelatedItemsEditor','WorkCreateDialog','ExportSettingsDialog','DialogSectionNavigation','TableComponent'];
 const entries = Object.fromEntries(names.map(name=>[name,'app/components/'+name+'.vue']));
 Object.assign(entries, { AffiliationEditor:'app/components/work/character/AffiliationEditor.vue', CommonInfo:'app/components/work/CommonInfo.vue', StoryCreation:'app/components/work/StoryCreation.vue', PlotCreation:'app/components/work/PlotCreation.vue', ExchangeSetting:'app/components/work/ExchangeSetting.vue', MoveSetting:'app/components/work/MoveSetting.vue',SerifSetting:'app/components/work/SerifSetting.vue', CharacterList:'app/components/work/character/CharacterList.vue', TimelineSetting:'app/components/work/TimelineSetting.vue', Wbs:'app/components/work/Wbs.vue', KeywordSearch:'app/components/work/KeywordSearch.vue', WorkPage:'app/pages/work/index.vue' });
-Object.assign(entries, Object.fromEntries(['DisplayOrderSetting', 'BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
+Object.assign(entries, Object.fromEntries(['RelationDiagram', 'RelationMasterSetting', 'DisplayOrderSetting', 'BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
 const {guards:dialogGuards,...testedComponents}=await modules({...entries,guards:'app/composables/useDiscardGuard.ts'},{stubLayout:true});
 const components = {...testedComponents, ...await modules({UtilLayout:'app/layouts/UtilLayout.vue'})};
 const states = new Map();
@@ -475,6 +475,53 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  view.close();
 }
 
+// 関係マスタは同一区分で重複不可。別区分での追加と更新時の版を確認。
+{
+ const basic={Basic:true,RelationMasterId:'basic',LineType:1,RelationType:'好意',Color:'#ff0a23'};
+ const custom={Basic:false,RelationMasterId:'custom',LineType:2,RelationType:'好意',Color:'#abcdef',UpdateDate:'v1'};
+ const read=requestFor({'/RelationMaster.php?WorkId=work':[basic]});
+ const writes=[];
+ const request=async(url,method,body)=>{
+   if(method!=='POST')return read(url);
+   writes.push(body);
+   return ok(body.Operation==='delete'?[basic]:[basic,custom]);
+ };
+ const view=mount('RelationMasterSetting',{request,dialogs,isAdmin:false});await settle();
+ assert.equal(view.find('TableComponent').props.rows.length,0);
+ assert.equal(view.buttons('PrimaryButton ButtonSmall').length,0);
+ await click(view.buttons('SuccessButton')[0]);
+ set(view.field('関係名'),'好意');
+ await click(view.buttons('SaveButton')[0]);assert.equal(writes.length,0);
+ const line=view.all().filter(x=>x.type.__name==='SelectBoxComponent').at(-1);
+ set(line,'2');set(view.field('カラー'),'#abcdef');
+ await click(view.buttons('SaveButton')[0]);assert.equal(writes[0].LineType,2);
+ assert.deepEqual(view.find('TableComponent').props.rows.map(row=>row.RelationMasterId),['custom']);
+ await click(view.buttons('PrimaryButton ButtonSmall')[0]);
+ assert.equal(get(view.field('関係名')),'好意');
+ set(view.field('関係名'),'戦友');
+ await click(view.buttons('SaveButton')[0]);assert.equal(writes[1].UpdateDate,'v1');assert.equal(writes[1].RelationType,'戦友');
+ await click(view.buttons('PrimaryButton ButtonSmall')[0]);await click(view.buttons('DeleteButton')[0]);
+ assert.equal(writes[2].Operation,'delete');assert.equal(view.find('TableComponent').props.rows.length,0);view.close();
+}
+
+// 相関図の区分切替と、図を開いたままのマスタ再読込。
+{
+ const basic=[{RelationMasterId:'a',LineType:1,RelationType:'好意'},{RelationMasterId:'b',LineType:2,RelationType:'友人'}];
+ const request=requestFor({
+   '/GetRelationList.php':{RelationMasterList:basic,ObjectList:[],RelationList:[],CharacterList:[]},
+   '/RelationMaster.php?WorkId=work':[...basic,{RelationMasterId:'c',LineType:2,RelationType:'戦友'}]
+ });
+ const view=mount('RelationDiagram',{request,dialogs,isAdmin:false});await settle();
+ const [line,relation]=view.all().filter(x=>x.type.__name==='SelectBoxComponent');
+ assert.equal(get(relation),'好意');
+ set(line,'2');line.emit('value-change');await settle();
+ assert.equal(get(relation),'友人');
+ await click(view.buttons('SecondaryButton')[1]);
+ assert.deepEqual(relation.props.options.map(o=>o.label),['友人','戦友']);
+ assert.equal(get(relation),'友人');
+ view.close();
+}
+
 // サイドバーの分類・順序と管理者権限を、実際の共通レイアウトで確認する。
 {
  const groups = view => view.nodes().filter(el=>el.tag==='section' && el.props.class==='SidebarGroup').map(section=>({
@@ -489,7 +536,7 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  assert.equal(groups(view)[0].ids.length,3);assert.equal(groups(view)[2].ids.length,2);assert.equal(groups(view)[3].ids.length,2);view.close();
  view=mount('UtilLayout',{menuType:'work'});await settle();
  assert.deepEqual(groups(view).map(group=>group.label),['設定管理','執筆管理','制作管理']);
- assert.deepEqual(groups(view).map(group=>group.ids.length),[18,9,5]);
- const ids=groups(view).flatMap(group=>group.ids);assert.ok(groups(view)[1].ids.includes('MenuDisplayOrder'));assert.equal(new Set(ids).size,32);view.close();
+ assert.deepEqual(groups(view).map(group=>group.ids.length),[18,10,5]);
+ const ids=groups(view).flatMap(group=>group.ids);assert.ok(groups(view)[1].ids.includes('MenuDisplayOrder'));assert.ok(groups(view)[1].ids.includes('MenuRelationMaster'));assert.equal(new Set(ids).size,33);view.close();
 }
 console.log('Input ref regressions passed (genre, tag return, search, timeline, row dialogs/numbering/drag/cancel, narrative bundle/conflicts, serif monologue, column resizing, exports, readonly details, section navigation).');

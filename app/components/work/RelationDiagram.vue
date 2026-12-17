@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import RelationMasterSetting from './RelationMasterSetting.vue';
+import { lineOptions, relationCandidates } from '../../utils/relationMaster';
+import type { RelationMasterRow } from '../../types/relation';
 import { selectionOrder } from '../../utils/selectionOrder';
 import { trackNavigation } from '../../composables/useDiscardGuard';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
@@ -62,78 +65,20 @@ const groupForm = reactive({
 });
 const errors = ref<Record<string, string>>({});
 const revision = ref(0);
-const arrowTypes = [{
-  name: '好意',
-  color: '#ff0a23'
-}, {
-  name: '敵意',
-  color: '#808080'
-}, {
-  name: '疑心',
-  color: '#783c90'
-}, {
-  name: '友情',
-  color: '#3498db'
-}, {
-  name: '信仰',
-  color: '#751a30'
-}, {
-  name: '尊敬',
-  color: '#00b841'
-}, {
-  name: '依存',
-  color: '#1c4dce'
-}, {
-  name: '利用',
-  color: '#f39c12'
-}, {
-  name: '嫉妬',
-  color: '#6e2c00'
-}, {
-  name: '恐怖',
-  color: '#2c3e50'
-}, {
-  name: '嫌悪',
-  color: '#556b2f'
-}, {
-  name: '執着',
-  color: '#8e44ad'
-}, {
-  name: '憧憬',
-  color: '#f1c40f'
-}];
-const relationTypes = [{
-  name: '友人',
-  color: '#3498db'
-}, {
-  name: '恋人',
-  color: '#e74c3c'
-}, {
-  name: '家族',
-  color: '#27ae60'
-}, {
-  name: '同僚',
-  color: '#1c4dce'
-}, {
-  name: '上司・部下',
-  color: '#9b59b6'
-}, {
-  name: '師弟',
-  color: '#1abc9c'
-}, {
-  name: 'ライバル',
-  color: '#f39c12'
-}, {
-  name: '因縁',
-  color: '#c0392b'
-}, {
-  name: '共犯',
-  color: '#2ecc71'
-}];
-const typeOptions = computed(() => (lineType.value === '1' ? arrowTypes : relationTypes).map(row => ({
-  value: row.name,
-  label: row.name
+const masterOpen = ref(false);
+const masters = ref<RelationMasterRow[]>([]);
+const candidates = computed(() => relationCandidates(masters.value, lineType.value));
+const typeOptions = computed(() => candidates.value.map(row => ({
+  value: row.RelationType,
+  label: row.RelationType
 })));
+function refreshMasters(rows: RelationMasterRow[]) {
+  const current = fields.getValue('RelationType', '');
+  const id = candidates.value.find(row => row.RelationType === current)?.RelationMasterId;
+  masters.value = rows;
+  const selected = candidates.value.find(row => row.RelationMasterId === id);
+  fields.setValue('RelationType', selected?.RelationType ?? typeOptions.value[0]?.value ?? '');
+}
 const orgOptions = computed(() => [{
   value: '',
   label: ''
@@ -258,13 +203,15 @@ async function load() {
       const data = requireSuccess(await props.request<{
         ObjectList: RelationObject[];
         RelationList: RelationLine[];
+        RelationMasterList: RelationMasterRow[];
         CharacterList: WorkSettingRow[];
       }>('/GetRelationList.php'), messageFormat('ERROR', 'E_0003', '相関図の取得'));
-      if (!Array.isArray(data?.ObjectList) || !Array.isArray(data.RelationList) || !Array.isArray(data.CharacterList)) throw new Error(messageFormat('ERROR', 'E_0026'));
+      if (!Array.isArray(data?.ObjectList) || !Array.isArray(data.RelationMasterList) || !Array.isArray(data.RelationList) || !Array.isArray(data.CharacterList)) throw new Error(messageFormat('ERROR', 'E_0026'));
       if (disposed) return;
       work.value = access.work;
       role.value = props.isAdmin ? '管理者' : access.isCreator ? '作成者' : 'アシスタント';
       canEdit.value = props.isAdmin || access.isCreator;
+      refreshMasters(data.RelationMasterList);
       characters.value = data.CharacterList;
       objects.value = data.ObjectList.map(row => ({
         ...row,
@@ -428,15 +375,16 @@ function end(event: PointerEvent) {
     return;
   }
   if (startObject.value !== row.ObjId) {
-    const types = lineType.value === '1' ? arrowTypes : relationTypes;
-    const type = types.find(item => item.name === fields.getValue('RelationType', types[0]!.name)) || types[0]!;
+    const name = fields.getValue('RelationType', '');
+    const type = candidates.value.find(item => item.RelationType === name);
+    if (!type) { startObject.value = null; return; }
     lines.value.push({
       RelationId: tempId(),
       SourceObjId: startObject.value,
       TargetObjId: row.ObjId,
       LineType: Number(lineType.value),
-      RelationType: type.name,
-      Color: type.color
+      RelationType: type.RelationType,
+      Color: type.Color
     });
   }
   startObject.value = null;
@@ -809,6 +757,7 @@ onMounted(load);
         />
         グループ
       </ButtonComponent>
+      <ButtonComponent variant="SecondaryButton" :disabled="busy" @click="masterOpen = true">関係マスタ</ButtonComponent>
     </div>
     <div class="RelationContainer">
       <div class="RelationSidebar">
@@ -864,19 +813,19 @@ onMounted(load);
             />
           </ButtonComponent>
           <div v-if="canEdit" class="RelationTypeControls">
-      <SelectBoxComponent
-        :ref="el=>fields.register('LineType',el,'1')"
-        inline
-        hide-list-button
-        :options="[{value:'1',label:'矢印線（感情）'},{value:'2',label:'直線（関係）'}]"
-        @value-change="changeLineType"
-      />
-      <SelectBoxComponent
-        :ref="el=>fields.register('RelationType',el,'好意')"
-        inline
-        hide-list-button
-        :options="typeOptions"
-      />
+            <SelectBoxComponent
+              :ref="el=>fields.register('LineType',el,lineType)"
+              inline
+              hide-list-button
+              aria-label="矢印区分" :options="lineOptions"
+              @value-change="changeLineType"
+            />
+            <SelectBoxComponent
+              :ref="el=>fields.register('RelationType',el,typeOptions[0]?.value || '')"
+              inline
+              hide-list-button
+              aria-label="関係名" :options="typeOptions"
+            />
           </div>
           <div
             v-if="canEdit"
@@ -1001,6 +950,14 @@ onMounted(load);
       class="RelationDragGhost"
       :style="{left:dragPoint.x+'px',top:dragPoint.y+'px'}"
     >{{ dragPoint.name }}</div>
+    <BaseDialog v-model="masterOpen" title="関係マスタ" size="DialogLarge">
+      <RelationMasterSetting v-if="masterOpen && work" :request="request" :dialogs="dialogs"
+        :embedded-work-id="work.WorkId" :initial-line="lineType" :is-admin="isAdmin" :hide-meta="hideMeta"
+        @changed="refreshMasters" />
+      <template #actions>
+        <ButtonComponent variant="CloseButton" @click="masterOpen = false">閉じる</ButtonComponent>
+      </template>
+    </BaseDialog>
     <BaseDialog v-model="exportOpen" title="出力設定">
       <SelectBoxComponent :ref="el => fields.register('format', el, 'png')" label="出力形式"
         :options="[{value:'png',label:'PNG'},{value:'mermaid',label:'Mermaid'}]" />
