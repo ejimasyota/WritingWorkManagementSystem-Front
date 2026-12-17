@@ -401,7 +401,7 @@ onMounted(async () => {
         class="ChapterCardEmpty"
       >{{ messageFormat('INFO','I_0048') }}</p>
     </div>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"

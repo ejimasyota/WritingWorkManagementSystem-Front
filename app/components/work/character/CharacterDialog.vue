@@ -176,7 +176,7 @@ watch(() => props.modelValue, open => {
 function updatePowers() {
   draft.value.skills.Powers = inputFields.getValue('Powers', [] as string[]);
   draft.value.skills.Moves = validMoveIds(draft.value.skills.Powers, inputFields.getValue('Moves', [] as string[]), props.masters.Move || []);
-  inputFields.setValue('Moves', draft.value.skills.Moves);
+  inputFields.setValue('Moves', draft.value.skills.Moves, 'draft');
 }
 watch(() => props.masters.Tag, tags => {
   // タグマスタから復帰した際、削除済みのタグを除去し、名称・色・説明を最新にする。
@@ -225,9 +225,9 @@ async function updateField(key: string) {
         await nextTick();
         if (draft.value === currentDraft) {
           draft.value.fields.DeathDate = before;
-          inputFields.setValue('DeathDate', before);
+          inputFields.setValue('DeathDate', before, 'draft');
           draft.value.fields.Age = characterAge(draft.value.fields.BirthDate || '', before, props.settingDate);
-          inputFields.setValue('Age', draft.value.fields.Age);
+          inputFields.setValue('Age', draft.value.fields.Age, 'draft');
         }
         return;
       }
@@ -242,17 +242,17 @@ async function updateField(key: string) {
     draft.value.fields.DeathDate = inputFields.getValue('DeathDate', '');
     if (key === 'DeathDate' && !next) {
       draft.value.fields.CauseOfDeath = '';
-      inputFields.setValue('CauseOfDeath', '');
+      inputFields.setValue('CauseOfDeath', '', 'draft');
     }
     draft.value.fields.Age = characterAge(draft.value.fields.BirthDate || '', draft.value.fields.DeathDate || '', props.settingDate);
-    inputFields.setValue('Age', draft.value.fields.Age);
+    inputFields.setValue('Age', draft.value.fields.Age, 'draft');
   }
 }
 
 function normalizeFurigana() {
   if (readOnly.value) return;
   draft.value.fields.Furigana = inputFields.getValue('Furigana', '').replace(/[\u3041-\u3096]/g, match => String.fromCharCode(match.charCodeAt(0) + 0x60));
-  inputFields.setValue('Furigana', draft.value.fields.Furigana);
+  inputFields.setValue('Furigana', draft.value.fields.Furigana, 'draft');
 }
 /** 複合入力の公開API。タグ管理への往復でも入力部品の値を読み取り、未保存値を保持する。 */
 
@@ -489,7 +489,7 @@ function characterDateError(birth: string, death: string): string {
 </script>
 
 <template>
-  <BaseDialog
+  <BaseDialog guard-changes
     :model-value="modelValue"
     :title="title"
     size="DialogLarge CharacterSettingDialog"

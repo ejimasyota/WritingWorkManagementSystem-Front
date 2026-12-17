@@ -157,6 +157,7 @@ function localRow(row: Record<string, unknown> = {}): NarrativeDraftRow {
   };
 }
 
+const originalRows = ref('[]');
 function clear() {
   if (busy.value) return;
   selected.value = null;
@@ -166,6 +167,7 @@ function clear() {
   });
   closeRow();
   rows.value = [];
+  originalRows.value = '[]';
   snapshot.value = [];
   errors.value = {};
   fields.setValues(form);
@@ -198,6 +200,7 @@ async function openDetail(row: WorkSettingRow) {
       });
       const source = data.ExchangeRowList as WorkSettingRow[];
       rows.value = source.map(localRow);
+      originalRows.value = JSON.stringify(rows.value);
       snapshot.value = source.map(item => ({
         ExchangeRowId: item.ExchangeRowId,
         UpdateDate: item.UpdateDate
@@ -282,7 +285,7 @@ function changeRowField(key: keyof typeof rowForm) {
     rowFields.setValues({
       Content: rowForm.Content,
       Monologue: rowForm.Monologue
-    });
+    }, 'draft');
   }
 }
 
@@ -308,6 +311,7 @@ async function commitRow() {
   };
   value.CharaId = speaker?.characterId || null;
   value.Speaker = speaker?.name || null;
+  value.Flashback = speaker?.flashback ?? false;
   value.RegisterSpeaker = speaker?.register ?? false;
   if (values.ActionLine) {
     value.Monologue = false;
@@ -383,7 +387,7 @@ function touchRowEnd() {
 }
 
 function speakerName(row: NarrativeDraftRow) {
-  return String(characters.value.find(item => String(item.CharaId) === String(row.CharaId))?.CharaName || row.Speaker || messageFormat('INFO', 'I_0092'));
+  return (row.Flashback ? '回想 : ' : '') + String(characters.value.find(item => String(item.CharaId) === String(row.CharaId))?.CharaName || row.Speaker || messageFormat('INFO', 'I_0092'));
 }
 
 function characterImage(row: NarrativeDraftRow) {
@@ -538,9 +542,10 @@ onMounted(async () => {
         >詳細</ButtonComponent>
       </template>
     </TableComponent>
-    <BaseDialog
+    <BaseDialog guard-changes
       :close-on-escape="!busy"
       v-model="opened"
+      :dirty="originalRows !== JSON.stringify(rows)"
       :title="title"
       size="DialogLarge"
       section-navigation
@@ -672,7 +677,7 @@ onMounted(async () => {
         </template>
       </template>
     </BaseDialog>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="rowOpened"
       title="掛け合い行"
       size="DialogLarge"
@@ -704,6 +709,7 @@ onMounted(async () => {
             :characters="characterOptions"
             :name="rowForm.Speaker"
             :character-id="rowForm.CharaId"
+            :flashback="!!editingRow?.Flashback"
             :register="editingRow?.RegisterSpeaker === true"
             :readonly="!canEdit"
           />

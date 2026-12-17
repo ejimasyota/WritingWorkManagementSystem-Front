@@ -61,7 +61,7 @@ async function remove() {
     <ButtonComponent v-if="!readonly" type="button" variant="PrimaryButton ButtonSmall" :disabled="!!definition.maxRows && value.length >= definition.maxRows" @click="open(null)">
       <i class="fas fa-plus" aria-hidden="true" /> 追加
     </ButtonComponent>
-    <BaseDialog v-model="opened" :title="definition.label" size="DialogMedium">
+    <BaseDialog guard-changes v-model="opened" :title="definition.label" size="DialogMedium">
       <template v-for="column in definition.columns" :key="column.key">
         <TextAreaComponent v-if="column.multiline" :ref="el => inputFields.register(column.key, el, draft[column.key] || '')" :label="column.label" :required="column.required" :maxlength="column.maxLength" :readonly="readonly" :error="errors[column.key]" />
         <TextFieldComponent v-else :ref="el => inputFields.register(column.key, el, draft[column.key] || '')" :label="column.label" :required="column.required" :maxlength="column.maxLength" :readonly="readonly" :error="errors[column.key]" />

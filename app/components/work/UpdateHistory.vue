@@ -158,10 +158,10 @@ onMounted(load);
       size="DialogMedium"
     >
       <div class="HistoryDiffBody">
-        <template v-if="detail.Type === 'update'">
+        <template v-if="detail.Type === 'update' || detail.Changes.length">
           <div class="HistoryDiffHead">
             {{ detail.Name }}
-            のデータを更新
+            のデータを{{ detail.Type === 'register' ? '登録' : '更新' }}
           </div>
           <div
             v-if="!detail.Changes.length"
@@ -173,7 +173,7 @@ onMounted(load);
             class="HistoryDiffField"
           >
             <div class="HistoryDiffLabel">{{ change.Label }}</div>
-            <div class="HistoryDiffRow HistoryDiffOld">
+            <div v-if="detail.Type === 'update'" class="HistoryDiffRow HistoryDiffOld">
               <span class="HistoryDiffMark">−</span>
               <span class="HistoryDiffVal">{{ change.Old }}</span>
             </div>

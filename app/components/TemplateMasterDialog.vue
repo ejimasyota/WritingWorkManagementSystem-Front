@@ -25,6 +25,7 @@ const props = defineProps<{
 const emit = defineEmits(['update:modelValue', 'changed']);
 const genre = ref<string | number>('');
 const division = ref<string | number>('');
+const originalRows = ref('[]');
 const rows = ref<TableRow[]>([]);
 const editingIndex = ref(-1);
 const current = ref<TableRow | null>(null);
@@ -108,6 +109,7 @@ watch(() => props.modelValue, open => {
   } catch {
     rows.value = [];
   }
+  originalRows.value = JSON.stringify(rows.value);
   clearRow();
 });
 async function confirmDiscard() {
@@ -207,6 +209,8 @@ async function save() {
         UpdateDate: current.value?.UpdateDate || null
       }), messageFormat('ERROR', 'E_0003', '保存'));
       current.value = { ...current.value, ...saved };
+      originalRows.value = JSON.stringify(rows.value);
+      inputFields.setValues({ genre: genre.value, division: division.value });
       return true;
     });
     if (!finished) return;
@@ -238,9 +242,10 @@ async function remove() {
 </script>
 
 <template>
-  <BaseDialog
+  <BaseDialog guard-changes
     :close-on-escape="false"
     :model-value="modelValue"
+    :dirty="originalRows !== JSON.stringify(rows)"
     :title="editing ? 'テンプレート編集' : 'テンプレート追加'"
     size="DialogLarge"
     @update:model-value="close"

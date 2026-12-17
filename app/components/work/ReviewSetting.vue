@@ -263,7 +263,7 @@ onMounted(load);
         </ButtonComponent>
       </template>
     </TableComponent>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"

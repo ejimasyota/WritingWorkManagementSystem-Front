@@ -62,7 +62,7 @@ function changeRealEra() {
 function applyRealEra() {
   const row = eras.value.find(era => String(era.EraMasterId) === fields.getValue('RealEraId', ''));
   if (!row) return;
-  for (const key of ['EraName', 'StartYear', 'EndYear']) fields.setValue(key, String(row[key] ?? ''));
+  for (const key of ['EraName', 'StartYear', 'EndYear']) fields.setValue(key, String(row[key] ?? ''), 'draft');
 }
 const columns: TableColumn[] = [{
   "key": "Detail",
@@ -305,7 +305,7 @@ onMounted(async () => {
         </ButtonComponent>
       </template>
     </TableComponent>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"

@@ -172,6 +172,7 @@ function localRow(row: Record<string, unknown> = {}): NarrativeDraftRow {
   };
 }
 
+const originalRows = ref('[]');
 function clear() {
   if (busy.value) return;
   selected.value = null;
@@ -181,6 +182,7 @@ function clear() {
   });
   closeRow();
   rows.value = [];
+  originalRows.value = '[]';
   snapshot.value = [];
   errors.value = {};
   fields.setValues(form);
@@ -213,6 +215,7 @@ async function openDetail(row: WorkSettingRow) {
       });
       const source = data.PlotRowList as WorkSettingRow[];
       rows.value = source.map(localRow);
+      originalRows.value = JSON.stringify(rows.value);
       snapshot.value = source.map(item => ({
         PlotRowId: item.PlotRowId,
         UpdateDate: item.UpdateDate
@@ -280,7 +283,7 @@ function changeRowField(key: keyof typeof rowForm) {
   Object.assign(rowForm, {
     [key]: rowFields.getValue(key, rowForm[key])
   });
-  if (key === 'StructureType') rowFields.setValue('IndexNum', String(rows.value.filter(item => item.localKey !== editingRow.value?.localKey && Number(item.StructureType) === Number(rowForm.StructureType)).length + 1));
+  if (key === 'StructureType') rowFields.setValue('IndexNum', String(rows.value.filter(item => item.localKey !== editingRow.value?.localKey && Number(item.StructureType) === Number(rowForm.StructureType)).length + 1), 'draft');
 }
 
 async function commitRow() {
@@ -419,7 +422,7 @@ async function save() {
   try {
     await spinner.run(async () => {
       if (!(await verifyAccess()) || disposed) return;
-      requireSuccess(await props.request('/SavePlot.php', 'POST', {
+      const saved = requireSuccess(await props.request<WorkSettingRow>('/SavePlot.php', 'POST', {
         Mode: 'bundle',
         PlotId: selected.value?.PlotId ?? null,
         UpdateDate: selected.value?.UpdateDate ?? null,
@@ -428,6 +431,7 @@ async function save() {
         Rows: detail,
         RowsSnapshot: snapshot.value
       }), messageFormat('ERROR', 'E_0003', 'プロットの保存'));
+      selected.value = { ...selected.value, ...saved };
       success = true;
     });
     if (success && !disposed) await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', 'プロットの保存'));
@@ -437,8 +441,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    close();
-    if (!disposed) await load();
+    await load();
+    if (!disposed && selected.value?.PlotId) await openDetail(selected.value);
   }
 }
 
@@ -536,9 +540,10 @@ onMounted(async () => {
         </template>
       </TableComponent>
     </template>
-    <BaseDialog
+    <BaseDialog guard-changes
       :close-on-escape="!busy"
       v-model="opened"
+      :dirty="originalRows !== JSON.stringify(rows)"
       :title="title"
       size="DialogLarge"
       section-navigation
@@ -661,7 +666,7 @@ onMounted(async () => {
         </template>
       </template>
     </BaseDialog>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="rowOpened"
       title="プロット行"
       size="DialogLarge"

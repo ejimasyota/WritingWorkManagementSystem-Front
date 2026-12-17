@@ -71,6 +71,14 @@ const parentOptions = computed(() => [{
 }))]);
 const range = computed(() => buildChartRange(filtered.value, mode.value));
 const parentIds = computed(() => new Set(filtered.value.filter(row => row.ParentTaskId).map(row => String(row.ParentTaskId))));
+const folderColumns: TableColumn[] = [
+  { key: 'Detail', label: '詳細', width: 180 },
+  { key: 'WbsName', label: 'WBS名', sortable: true, filterable: true },
+  { key: 'StartDate', label: '開始日', sortable: true },
+  { key: 'EndDate', label: '終了日', sortable: true },
+  { key: 'Progress', label: '進捗率', sortable: true, format: value => String(value ?? 0) + '%' },
+  { key: 'DelayedCount', label: '遅延', sortable: true, format: value => String(value ?? 0) + '件' }
+];
 const columns = computed<TableColumn[]>(() => [{
   key: 'TaskName',
   label: 'タスク名',
@@ -262,7 +270,7 @@ function changeParent() {
   if (row) fields.setValues({
     StartDate: formatSettingDate(String(row.StartDate || '')),
     EndDate: formatSettingDate(String(row.EndDate || ''))
-  });
+  }, 'draft');
 }
 
 async function saveTask() {
@@ -465,68 +473,12 @@ onMounted(() => load(null, true));
           WBS作成
         </ButtonComponent>
       </div>
-      <div class="WbsFolderGrid">
-        <div
-          v-for="folder in folders"
-          :key="String(folder.WbsId)"
-          class="WbsFolderCard"
-          role="button"
-          tabindex="0"
-          @click="load(folder.WbsId)"
-          @keydown.enter.self="load(folder.WbsId)"
-        >
-          <div class="WbsFolderTab" />
-          <div class="WbsFolderBody">
-            <div
-              class="WbsFolderName"
-              :title="String(folder.WbsName)"
-            >{{ folder.WbsName }}</div>
-            <div
-              v-if="folder.DelayedCount"
-              class="WbsFolderBadgeArea"
-            >
-              <span class="WbsFolderBadge Delayed">
-                <i
-                  class="fas fa-exclamation-triangle"
-                  aria-hidden="true"
-                />
-                遅延
-                {{ folder.DelayedCount }}
-                件
-              </span>
-            </div>
-            <div
-              class="WbsFolderProgress"
-              :title="'進捗率 ' + folder.Progress + '%'"
-            >
-              <div
-                class="WbsFolderProgressBar"
-                :style="{width:folder.Progress + '%'}"
-              />
-              <span class="WbsFolderProgressText">
-                {{ folder.Progress }}
-                %
-              </span>
-            </div>
-            <div
-              v-if="canEdit"
-              class="WbsFolderActionArea"
-            >
-              <ButtonComponent
-                type="button"
-                variant="SecondaryButton ButtonSmall"
-                @click.stop="openInfo(folder)"
-              >
-                <i
-                  class="fas fa-pen"
-                  aria-hidden="true"
-                />
-                編集
-              </ButtonComponent>
-            </div>
-          </div>
-        </div>
-      </div>
+      <TableComponent :rows="folders" row-key="WbsId" :columns="folderColumns" row-clickable @row-click="load($event.WbsId)">
+        <template #cell-Detail="{ row }">
+          <ButtonComponent variant="PrimaryButton ButtonSmall" @click.stop="load(row.WbsId)">詳細</ButtonComponent>
+          <ButtonComponent v-if="canEdit" variant="SecondaryButton ButtonSmall" @click.stop="openInfo(row)">編集</ButtonComponent>
+        </template>
+      </TableComponent>
     </template>
     <template v-else>
       <div class="ButtonGroup WbsToolbar">
@@ -679,7 +631,7 @@ onMounted(() => load(null, true));
         </template>
       </TableComponent>
     </template>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="infoOpen"
       :title="editingInfo ? 'WBS編集' : 'WBS登録'"
       title-icon="fas fa-tasks"
@@ -739,7 +691,7 @@ onMounted(() => load(null, true));
         >保存</ButtonComponent>
       </template>
     </BaseDialog>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="taskOpen"
       :title="editingTask ? 'タスク編集' : 'タスク登録'"
       title-icon="fas fa-tasks"

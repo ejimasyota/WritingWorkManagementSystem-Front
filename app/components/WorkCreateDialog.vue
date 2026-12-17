@@ -40,7 +40,7 @@ function create() {
 </script>
 
 <template>
-  <BaseDialog :model-value="modelValue" title="作品作成" @update:model-value="close">
+  <BaseDialog guard-changes :model-value="modelValue" title="作品作成" @update:model-value="close">
     <TextFieldComponent
 
       :ref="el => inputFields.register('title', el, title)"

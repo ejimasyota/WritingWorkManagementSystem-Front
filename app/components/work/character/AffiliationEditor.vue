@@ -48,7 +48,7 @@ function changed(key: keyof CharacterAffiliation) {
   draft.value[key] = fields.getValue(key, '');
   if (key === 'OrgId') {
     draft.value.TeamId = draft.value.TeamName = draft.value.ClassId = draft.value.ClassName = '';
-    fields.setValues({ TeamId: '', ClassId: '' });
+    fields.setValues({ TeamId: '', ClassId: '' }, 'draft');
   }
 }
 async function commit() {
@@ -82,7 +82,7 @@ async function remove() {
     </template>
   </TableComponent>
   <ButtonComponent v-if="!readonly" type="button" variant="PrimaryButton ButtonSmall" @click="open(null)"><i class="fas fa-plus" aria-hidden="true" />追加</ButtonComponent>
-  <BaseDialog v-model="opened" title="所属履歴" size="DialogMedium">
+  <BaseDialog guard-changes v-model="opened" title="所属履歴" size="DialogMedium">
     <SelectBoxComponent :ref="el => fields.register('OrgId', el, draft.OrgId)" label="組織" :options="options('Organization')" :readonly="readonly" :error="errors.OrgId" @value-change="changed('OrgId')" />
     <SelectBoxComponent :ref="el => fields.register('TeamId', el, draft.TeamId)" label="チーム" :options="options('Team')" :readonly="readonly" @value-change="changed('TeamId')" />
     <SelectBoxComponent :ref="el => fields.register('ClassId', el, draft.ClassId)" label="階級" :options="options('Class')" :readonly="readonly" @value-change="changed('ClassId')" />

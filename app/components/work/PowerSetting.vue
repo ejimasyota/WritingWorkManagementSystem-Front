@@ -314,7 +314,7 @@ onMounted(async () => {
         </template>
       </TableComponent>
     </template>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       @close="close"
       :title="dialogTitle"

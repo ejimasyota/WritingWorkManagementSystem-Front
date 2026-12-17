@@ -1,6 +1,7 @@
 <template>
   <component :is="inline ? 'span' : 'div'" :class="inline ? 'InlineField' : 'FormGroup'">
-    <label v-if="!inline || label || infoIconFlg || error" :for="inputId" class="LabelStyle" :class="{ Required: required }">
+    <label v-if="!inline || label || infoIconFlg || error" :for="inputId" class="LabelStyle"
+      :style="{ width: !inline && label ? (typeof labelWidth === 'number' ? labelWidth + 'px' : labelWidth) : undefined }" :class="{ Required: required }">
       {{ label }}
       <InfoIconComponent v-if="infoIconFlg" :title="infoTitle" :message="infoMessage" :label="label + 'の説明'" />
       <span v-if="error" class="FieldErrorIcon" tabindex="0" :data-for="inputId">

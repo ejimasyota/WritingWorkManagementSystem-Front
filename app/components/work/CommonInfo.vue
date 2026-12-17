@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDiscardGuard } from '../../composables/useDiscardGuard';
 import { useOperationSpinner } from "../../composables/useOperationSpinner";
 import { useInputFields } from "../../composables/useInputFields";
 import { messageFormat } from "../../utils/messages";
@@ -11,6 +12,7 @@ import { createUtilPulldown } from "../../utils/utilMethod";
 import type { SelectOption } from "../../types/utilType";
 import { CONST_VARIABLE } from "~/config/Const";
 const spinner = useOperationSpinner();
+useDiscardGuard();
 const inputFields = useInputFields();
 const props = defineProps<{
   request: BackendRequest;

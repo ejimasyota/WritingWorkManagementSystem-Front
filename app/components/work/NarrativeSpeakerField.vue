@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { trackInput } from '../../composables/useDiscardGuard';
 import { useInputFields } from '../../composables/useInputFields';
 import type { PageDialogs } from '../../composables/usePageDialogs';
 import type { BackendRequest } from '../../types/backend';
@@ -13,12 +14,15 @@ const props = defineProps<{
   characters: { value: string; label: string }[];
   name: string;
   characterId: string;
+  flashback?: boolean;
   register?: boolean;
   readonly?: boolean;
 }>();
 
 const fields = useInputFields();
 const mode = ref(props.name && !props.characterId ? 'free' : 'character');
+const initialMode = mode.value;
+trackInput(() => mode.value !== initialMode);
 const names = ref<string[]>([]);
 const busy = ref(false);
 const managing = ref(false);
@@ -56,7 +60,7 @@ function getSelection() {
   const characterId = mode.value === 'character' ? fields.getValue('characterId', '') : '';
   const missing = (mode.value === 'preset' && (!name || !names.value.includes(name))) || (register && !name);
   invalid.value = missing ? (mode.value === 'preset' ? '汎用キャラを選択してください' : '登録する名前を入力してください') : '';
-  return { name: mode.value === 'character' ? '' : name, characterId, register, valid: !missing };
+  return { flashback: fields.getValue('flashback', false), name: mode.value === 'character' ? '' : name, characterId, register, valid: !missing };
 }
 
 async function manage() {
@@ -96,7 +100,7 @@ async function update(operation: 'rename' | 'delete') {
     if (disposed) return;
     names.value = data;
     const next = operation === 'rename' ? name : '';
-    if (fields.getValue('presetName', '') === previous) fields.setValue('presetName', next);
+    if (fields.getValue('presetName', '') === previous) fields.setValue('presetName', next, 'draft');
     selected.value = next;
     fields.setValues({ selected: next, rename: next });
   } catch (cause) {
@@ -112,16 +116,22 @@ defineExpose({ getSelection });
 <template>
   <div>
     <div class="NarrativeContentControls">
+      <CheckBoxComponent
+        :ref="el => fields.register('flashback', el, !!flashback)"
+        :label-width="196"
+        label="回想内のセリフとして扱う"
+        :readonly="readonly"
+      />
       <ToogleComponent
         :ref="el => fields.register('free', el, mode === 'free')"
-        inline
+        :label-width="136"
         label="発言者を自由入力"
         :readonly="readonly"
         @value-change="toggleMode('free')"
       />
       <ToogleComponent
         :ref="el => fields.register('preset', el, false)"
-        inline
+        :label-width="136"
         label="汎用キャラを使う"
         :readonly="readonly"
         @value-change="toggleMode('preset')"
@@ -156,12 +166,11 @@ defineExpose({ getSelection });
       label="汎用キャラ"
       :options="options"
       :readonly="readonly"
-      :disabled="busy"
       :error="invalid"
       @value-change="invalid = ''"
     />
 
-    <BaseDialog
+    <BaseDialog guard-changes
       v-if="!readonly"
       v-model="managing"
       title="汎用キャラの管理"

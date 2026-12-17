@@ -15,7 +15,6 @@ import { requireSuccess, reportBackendError } from '../../utils/backend';
 import { messageFormat } from '../../utils/messages';
 import { placeNarrativeRow, dragNarrativeRow, narrativeText, narrativeRowPositions } from '../../utils/narrativeRows';
 import PlotCreation from './PlotCreation.vue';
-import { fileAsBase64 } from '../../utils/files';
 const props = defineProps<{
   request: BackendRequest;
   dialogs: PageDialogs;
@@ -29,11 +28,6 @@ const fields = useInputFields();
 const spinner = useOperationSpinner();
 const work = ref<WorkInfo>();
 const plotDetailId = ref('');
-const importFile = ref<{
-  setValue: (value: string) => void;
-  openFilePicker: () => void;
-  getFiles: () => File[];
-}>();
 const creator = ref(false);
 const ready = ref(false);
 const busy = ref(false);
@@ -199,6 +193,7 @@ function localRow(row: Record<string, unknown> = {}): NarrativeDraftRow {
   };
 }
 
+const originalRows = ref('[]');
 function clear() {
   if (busy.value) return;
   selected.value = null;
@@ -209,6 +204,7 @@ function clear() {
   });
   closeRow();
   rows.value = [];
+  originalRows.value = '[]';
   snapshot.value = [];
   errors.value = {};
   fields.setValues(form);
@@ -242,6 +238,7 @@ async function openDetail(row: WorkSettingRow) {
       });
       const source = data.StoryRowList as WorkSettingRow[];
       rows.value = source.map(localRow);
+      originalRows.value = JSON.stringify(rows.value);
       snapshot.value = source.map(item => ({
         StoryRowId: item.StoryRowId,
         UpdateDate: item.UpdateDate
@@ -335,6 +332,7 @@ async function commitRow() {
   };
   value.NarratorCharaId = speaker?.characterId || null;
   value.Narrator = speaker?.name || null;
+  value.Flashback = speaker?.flashback ?? false;
   value.RegisterSpeaker = speaker?.register ?? false;
   if (values.ActionLine) {
     value.Monologue = false;
@@ -404,12 +402,12 @@ function touchRowEnd() {
 }
 
 function speakerName(row: NarrativeDraftRow) {
-  return String(characters.value.find(item => String(item.CharaId) === String(row.NarratorCharaId))?.CharaName || row.Narrator || messageFormat('INFO', 'I_0073'));
+  return (row.Flashback ? '回想 : ' : '') + String(characters.value.find(item => String(item.CharaId) === String(row.NarratorCharaId))?.CharaName || row.Narrator || messageFormat('INFO', 'I_0073'));
 }
 
 function changeProduction() {
   form.ProductionType = fields.getValue('ProductionType', '0');
-  fields.setValue('PlotId', '');
+  fields.setValue('PlotId', '', 'draft');
   form.PlotId = '';
 }
 
@@ -445,39 +443,6 @@ async function copy(parent: WorkSettingRow) {
   if (success && !disposed) await load();
 }
 
-function chooseImport() {
-  importFile.value?.openFilePicker();
-}
-
-async function importRows() {
-  const file = importFile.value?.getFiles()[0];
-  if (!file || !canEdit.value || busy.value) return;
-  if (file.size > 2 * 1024 * 1024) {
-    await props.dialogs.error(messageFormat('ERROR', 'E_0090'));
-    return;
-  }
-  if (!(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0017', 'ストーリー')))) return;
-  busy.value = true;
-  try {
-    await spinner.run(async () => {
-      if (!(await verifyAccess()) || disposed) return;
-      const data = requireSuccess(await props.request<{
-        Rows: Record<string, unknown>[];
-      }>('/ImportStory.php', 'POST', {
-        Preview: true,
-        FileName: file.name,
-        FileData: await fileAsBase64(file)
-      }), messageFormat('ERROR', 'E_0003', '取込'));
-      if (!disposed) rows.value = data.Rows.map(localRow);
-    });
-  } catch (error) {
-    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '取込'));
-  } finally {
-    busy.value = false;
-    importFile.value?.setValue('');
-  }
-}
-
 async function save() {
   if (!canEdit.value || busy.value) return;
   const values = fields.getValues(form);
@@ -500,7 +465,7 @@ async function save() {
   try {
     await spinner.run(async () => {
       if (!(await verifyAccess()) || disposed) return;
-      requireSuccess(await props.request('/SaveStory.php', 'POST', {
+      const saved = requireSuccess(await props.request<WorkSettingRow>('/SaveStory.php', 'POST', {
         Mode: 'bundle',
         WorkId: work.value?.WorkId,
         StoryId: selected.value?.StoryId ?? null,
@@ -511,6 +476,7 @@ async function save() {
         Rows: detail,
         RowsSnapshot: snapshot.value
       }), messageFormat('ERROR', 'E_0003', 'ストーリーの保存'));
+      selected.value = { ...selected.value, ...saved };
       success = true;
     });
     if (success && !disposed) await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', 'ストーリーの保存'));
@@ -520,8 +486,8 @@ async function save() {
     busy.value = false;
   }
   if (success && !disposed) {
-    close();
-    if (!disposed) await load();
+    await load();
+    if (!disposed && selected.value?.StoryId) await openDetail(selected.value);
   }
 }
 
@@ -617,9 +583,10 @@ onMounted(async () => {
         >コピー</ButtonComponent>
       </template>
     </TableComponent>
-    <BaseDialog
+    <BaseDialog guard-changes
       :close-on-escape="!busy"
       v-model="opened"
+      :dirty="originalRows !== JSON.stringify(rows)"
       :title="title"
       size="DialogLarge"
       section-navigation
@@ -711,19 +678,6 @@ onMounted(async () => {
             @click="addRow"
           >行を追加</ButtonComponent>
           <ButtonComponent
-            type="button"
-            variant="SecondaryButton"
-            @click="chooseImport"
-          >取込</ButtonComponent>
-          <TextFieldComponent
-            inline
-            ref="importFile"
-            class="Hidden NarrativeImportInput"
-            type="file"
-            accept=".txt,.docx"
-            @change="importRows"
-           />
-          <ButtonComponent
             v-if="!selected && templates.length"
             type="button"
             variant="SecondaryButton"
@@ -773,7 +727,7 @@ onMounted(async () => {
       :detail-id="plotDetailId"
       @close="plotDetailId=''"
      />
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="rowOpened"
       title="ストーリー行"
       size="DialogLarge"
@@ -805,6 +759,7 @@ onMounted(async () => {
             :characters="characterOptions"
             :name="rowForm.Narrator"
             :character-id="rowForm.NarratorCharaId"
+            :flashback="!!editingRow?.Flashback"
             :register="editingRow?.RegisterSpeaker === true"
             :readonly="!canEdit"
           />

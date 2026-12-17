@@ -22,7 +22,7 @@ for (const file of files(path.join(root, 'app')).filter(file => /\.(vue|ts)$/.te
     const out = compileTemplate({ source: descriptor.template?.content || '', filename: file, id: label, compilerOptions: { bindingMetadata: script.bindings } });
     failures.push(...out.errors.map(error => label + ': ' + error));
     // 共通propsのspreadはcompilerのbinding一覧に展開されないため、共通宣言を加味する。
-    const common = code.includes('...fieldProps') ? ['inline','label','required','infoIconFlg','infoTitle','infoMessage','error','hint','disabled','readonly'] : [];
+    const common = code.includes('...fieldProps') ? ['inline','label','labelWidth','required','infoIconFlg','infoTitle','infoMessage','error','hint','disabled','readonly'] : [];
     if (code.includes('...messageDialogProps')) common.push('modelValue','textAlign','message','imageSrc');
     for (const name of new Set([...out.code.matchAll(/_ctx\.([\w$]+)/g)].map(match => match[1])))
       if (!name.startsWith('$') && !common.includes(name)) failures.push(label + ': 未定義のテンプレート参照 ' + name);

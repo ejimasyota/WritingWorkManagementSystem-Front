@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { isolateTableControls } from '../composables/useDiscardGuard';
 import { messageFormat } from '../utils/messages';
 import { useInputFields } from '../composables/useInputFields';
 import { computed, reactive, ref, watch } from 'vue';
 import { cellValue, filterValues, processTable, type TableColumn, type TableRow } from '../composables/tableData';
+isolateTableControls();
 const inputFields = useInputFields();
 interface Props {
   rows?: TableRow[];
@@ -395,7 +397,7 @@ defineExpose({
                     <i
                       class="fas"
                       :class="sortIcon(column)"
-                      :style="{ color: sort.key === column.key ? '#007bff' : '#999' }"
+                      :style="{ color: sort.key === column.key ? 'var(--accent)' : 'var(--muted-ink)' }"
                       aria-hidden="true"
                     />
                   </span>

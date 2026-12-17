@@ -1,5 +1,6 @@
 <template>
   <FieldFrame
+    :label-width="labelWidth"
     :inline="inline"
     :label="label"
     :input-id="id"

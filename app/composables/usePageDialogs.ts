@@ -1,5 +1,6 @@
+import { discardConfirmKey } from './useDiscardGuard'
 import { messageFormat } from '../utils/messages';
-import { onBeforeUnmount, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, provide, ref, shallowRef } from 'vue'
 
 interface DialogRequest {
   kind: 'info' | 'error' | 'confirm'
@@ -63,6 +64,8 @@ export function usePageDialogs() {
     cancelAll()
   })
 
+  const confirm = (message: string) => show('confirm', messageFormat('CONFIRM', 'C_0010'), message)
+  provide(discardConfirmKey, confirm)
   return {
     current,
     visible,
@@ -70,7 +73,7 @@ export function usePageDialogs() {
     cancelAll,
     info: (title: string, message: string, textAlign: DialogRequest['textAlign'] = 'center') => show('info', title, message, textAlign),
     error: (message: string) => show('error', messageFormat('ERROR', 'E_0034'), message),
-    confirm: (message: string) => show('confirm', messageFormat('CONFIRM', 'C_0010'), message),
+    confirm,
   }
 }
 

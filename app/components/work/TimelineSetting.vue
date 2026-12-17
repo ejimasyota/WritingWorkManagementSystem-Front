@@ -153,7 +153,7 @@ function followParentDates() {
     if (!original) continue;
     let shifted = shiftFlexibleDate(original, days) || original;
     if (end && compareFlexibleDates(shifted, end) === 1) shifted = end;
-    fields.setValue(detailKey(row, key), shifted);
+    fields.setValue(detailKey(row, key), shifted, 'draft');
     row[key] = shifted;
   }
   previousStart.value = start;
@@ -361,12 +361,14 @@ function selectRow(row: WorkSettingRow) {
     TimeEventId: detail.TimeEventId,
     UpdateDate: detail.UpdateDate
   }));
+  originalRows.value = JSON.stringify(details.value);
   fields.setValues(form);
   errors.value = {};
   revision.value++;
   opened.value = true;
 }
 
+const originalRows = ref('[]');
 function clear() {
   if (saving.value) return;
   closeDetail();
@@ -380,6 +382,7 @@ function clear() {
   details.value = [];
   snapshot.value = [];
   previousStart.value = '';
+  originalRows.value = JSON.stringify(details.value);
   fields.setValues(form);
   errors.value = {};
   revision.value++;
@@ -572,8 +575,9 @@ onMounted(async () => {
         >{{ messageFormat('INFO','I_0081',skippedCount) }}</div>
       </template>
     </TimelineChart>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
+      :dirty="originalRows !== JSON.stringify(details)"
       :title="dialogTitle"
       size="DialogLarge"
     >
@@ -703,7 +707,7 @@ onMounted(async () => {
         </template>
       </template>
     </BaseDialog>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="detailOpened"
       title="年表詳細"
       size="DialogLarge"

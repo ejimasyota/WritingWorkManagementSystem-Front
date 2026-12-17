@@ -58,7 +58,7 @@
               :aria-current="activeMenu === menu.id ? 'page' : undefined"
               @click="navigate(menu.id)"
             >
-              <i class="fas" :class="menu.icon" aria-hidden="true" /> {{ menu.label }}
+              {{ menu.label }}
             </ButtonComponent>
           </section>
         </div>
@@ -78,6 +78,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { useNavigationGuard } from '../composables/useDiscardGuard';
 import { CONST_VARIABLE } from '../config/Const';
 import { computed, ref } from 'vue';
 import type { SidebarMenu, SidebarGroup } from '../types/sidebar';
@@ -179,9 +180,12 @@ function toggleMenu() {
 function closeMenu() {
   open.value = false;
 }
+const navigationGuard = useNavigationGuard();
 function navigate(id: string) {
   if (!visibleMenus.value.some(menu => menu.id === id)) return;
-  emit('navigate', id);
-  closeMenu();
+  void navigationGuard.run(() => {
+    emit('navigate', id);
+    closeMenu();
+  });
 }
 </script>

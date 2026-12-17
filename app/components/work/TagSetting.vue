@@ -284,7 +284,7 @@ onMounted(async () => {
         <span>{{ row.TagColor }}</span>
       </template>
     </TableComponent>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"

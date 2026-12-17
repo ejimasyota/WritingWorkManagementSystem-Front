@@ -362,6 +362,7 @@ async function load() {
     );
   }
 }
+const editorOpen = ref(false);
 function clear() {
   selected.value = null;
   Object.assign(form, {
@@ -385,6 +386,7 @@ async function selectRow(row: TableRow) {
     return;
   }
   if (!notificationForm.value && !eraForm.value) return;
+  editorOpen.value = true;
   selected.value = row;
   errors.value = {};
   Object.assign(form, {
@@ -398,10 +400,6 @@ async function selectRow(row: TableRow) {
     endYear: String(row.EndYear || ""),
   });
   inputFields.setValues(form);
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
-  });
 }
 async function toggleLock(row: TableRow) {
   const member = props.menuId === CONST_VARIABLE.MENU_ID.MEMBER_LIST;
@@ -551,6 +549,7 @@ async function save() {
         messageFormat("ERROR", "E_0003", "保存"),
       );
     }
+    editorOpen.value = false;
     clear();
     await load();
     if (eraForm.value) await notifyEra(eraName, editing ? "更新" : "登録");
@@ -596,6 +595,7 @@ async function remove() {
         ),
         messageFormat("ERROR", "E_0003", "削除"),
       );
+      editorOpen.value = false;
       clear();
       await load();
       return true;
@@ -677,6 +677,10 @@ function mainColumns(menuId: MainMenuId): TableColumn[] {
         {{ menu.title }}
       </h2>
     </div>
+    <div v-if="notificationForm || eraForm" class="ButtonGroup">
+      <ButtonComponent variant="SuccessButton" @click="clear(); editorOpen = true">追加</ButtonComponent>
+    </div>
+    <BaseDialog guard-changes v-model="editorOpen" :title="menu.title" size="DialogLarge">
     <template v-if="notificationForm">
       <div class="FormRow">
         <TextFieldComponent
@@ -737,7 +741,8 @@ function mainColumns(menuId: MainMenuId): TableColumn[] {
         date-picker-flg
       />
     </div>
-    <div v-if="notificationForm || eraForm" class="ButtonGroup">
+    <template #actions>
+      <ButtonComponent variant="CloseButton" @click="editorOpen = false">閉じる</ButtonComponent>
       <ButtonComponent type="button" variant="ClearButton" @click="clear">
         <i class="fas fa-sync" />
         クリア
@@ -755,7 +760,8 @@ function mainColumns(menuId: MainMenuId): TableColumn[] {
         <i class="fas fa-trash" />
         削除
       </ButtonComponent>
-    </div>
+    </template>
+    </BaseDialog>
     <div
       v-if="menuId === CONST_VARIABLE.MENU_ID.TEMPLATE_MASTER"
       class="MarginBottom20"

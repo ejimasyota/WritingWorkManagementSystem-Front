@@ -2,7 +2,7 @@ import { shallowRef } from 'vue';
 
 /** 入力部品が親画面へ公開する値の操作。値の所有者は入力部品とする。 */
 export interface InputFieldHandle<T = string> {
-  setValue: (value: T) => void;
+  setValue: (value: T, mode?: 'draft') => void;
   getValue: () => T;
   focus?: () => void;
 }
@@ -35,12 +35,12 @@ export function useInputFields() {
     return field ? field.getValue() as T : fallback;
   }
 
-  function setValue<T>(key: string, value: T) {
-    handles.value.get(key)?.setValue(value);
+  function setValue<T>(key: string, value: T, mode?: 'draft') {
+    handles.value.get(key)?.setValue(value, mode);
   }
 
-  function setValues<T extends object>(values: T) {
-    for (const [key, value] of Object.entries(values)) setValue(key, value);
+  function setValues<T extends object>(values: T, mode?: 'draft') {
+    for (const [key, value] of Object.entries(values)) setValue(key, value, mode);
   }
 
   function getValues<T extends object>(defaults: T): T {

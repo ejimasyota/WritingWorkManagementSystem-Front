@@ -4,8 +4,9 @@ import { modules } from './test-support.mjs';
 const names = ['TextFieldComponent','SelectBoxComponent','TextAreaComponent','ButtonComponent','CheckBoxComponent','RadioButtonComponent','ToogleComponent','FieldFrame','EntryTableEditor','ImageListEditor','RelatedItemsEditor','WorkCreateDialog','ExportSettingsDialog','DialogSectionNavigation','TableComponent'];
 const entries = Object.fromEntries(names.map(name=>[name,'app/components/'+name+'.vue']));
 Object.assign(entries, { AffiliationEditor:'app/components/work/character/AffiliationEditor.vue', CommonInfo:'app/components/work/CommonInfo.vue', StoryCreation:'app/components/work/StoryCreation.vue', PlotCreation:'app/components/work/PlotCreation.vue', ExchangeSetting:'app/components/work/ExchangeSetting.vue', MoveSetting:'app/components/work/MoveSetting.vue',SerifSetting:'app/components/work/SerifSetting.vue', CharacterList:'app/components/work/character/CharacterList.vue', TimelineSetting:'app/components/work/TimelineSetting.vue', Wbs:'app/components/work/Wbs.vue', KeywordSearch:'app/components/work/KeywordSearch.vue', WorkPage:'app/pages/work/index.vue' });
-Object.assign(entries, Object.fromEntries(['PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
-const components = {...await modules(entries,{stubLayout:true}), ...await modules({UtilLayout:'app/layouts/UtilLayout.vue'})};
+Object.assign(entries, Object.fromEntries(['BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
+const {guards:dialogGuards,...testedComponents}=await modules({...entries,guards:'app/composables/useDiscardGuard.ts'},{stubLayout:true});
+const components = {...testedComponents, ...await modules({UtilLayout:'app/layouts/UtilLayout.vue'})};
 const states = new Map();
 globalThis.useState = (key,initial) => { if(!states.has(key))states.set(key,ref(initial()));return states.get(key); };
 const dialogs = { confirm:async()=>true,info:async()=>true,error:async()=>true,cancelAll(){} };
@@ -31,7 +32,13 @@ const renderer=createRenderer({
   insertStaticContent(text,parent){const el=node('#static',text);el.parent=parent;parent.children.push(el);return [el,el];}
 });
 const Empty=defineComponent({setup:()=>()=>null});
-const Dialog=defineComponent({props:['modelValue'],setup:(props,ctx)=>()=>props.modelValue?h('dialog',[ctx.slots.default?.(),ctx.slots['body-actions']?.(),ctx.slots.actions?.()]):null});
+const Dialog=defineComponent({
+  props:{modelValue:Boolean,guardChanges:Boolean,dirty:Boolean},
+  setup(props,ctx){
+    dialogGuards.useDiscardGuard(()=>props.dirty,()=>props.modelValue && props.guardChanges);
+    return ()=>props.modelValue?h('dialog',[ctx.slots.default?.(),ctx.slots['body-actions']?.(),ctx.slots.actions?.()]):null;
+  }
+});
 const Table=defineComponent({name:'TableComponent',props:['rows','columns','rowKey','pageSize'],setup:(props,ctx)=>()=>h('table',props.rows?.flatMap(row=>Object.entries(ctx.slots).filter(([name])=>name.startsWith('cell-')).map(([name,slot])=>slot({row,value:row[name.slice(5)]}))))});
 function mount(name,props={},events={}) {
   const state=reactive(props);const host=node('host');let root;
@@ -40,6 +47,7 @@ function mount(name,props={},events={}) {
   for(const key of ['DatePickerDialog','InfoIconComponent','ImageDialog','WorkContentHeader','TimelineChart','HierarchyBranch','SettingsDialog','NotificationDialog','PageDialogHost','AnchoredDropdown'])app.component(key,Empty);
   app.component('BaseDialog',Dialog);app.component('TableComponent',Table);
   app.config.warnHandler=message=>{throw Error(message);};
+  app.provide(dialogGuards.discardConfirmKey, props.dialogs?.confirm ?? dialogs.confirm);
   root=app.mount(host);
   function all(){const list=[];function visit(v){if(!v)return;if(v.component){list.push(v.component);visit(v.component.subTree);}else if(Array.isArray(v.children))v.children.forEach(visit);}visit(app._instance.subTree);return list;}
   function find(name,predicate=()=>true){const value=all().find(item=>(item.type.__name===name||item.type.name===name)&&predicate(item.props));assert.ok(value,'部品: '+name);return value;}
@@ -57,6 +65,73 @@ function requestFor(extra,writes=[]) {return async(url,method,payload)=>{
   if(Object.hasOwn(extra,url))return ok(extra[url]);
   writes.push({url,payload});return ok({});
 };}
+
+// ダイアログとサイドバーで同じ未保存判定を使用し、変更を元に戻せば確認は不要。
+{
+  const { guards, fields, pages, Button } = await modules({
+    guards:'app/composables/useDiscardGuard.ts', fields:'app/composables/useFieldValue.ts',
+    pages:'app/composables/usePageDialogs.ts', Button:'app/components/ButtonComponent.vue'
+  });
+  let nav,field,page,actions=0;
+  const action=()=>{actions++;};
+  const Input=defineComponent({setup(){
+    field=fields.useFieldValue('');
+    return ()=>h(Button,{variant:'CloseButton',onClick:action});
+  }});
+  const Editor=defineComponent({setup(){guards.useDiscardGuard();return ()=>h(Input);}});
+  const Layout=defineComponent({setup(){nav=guards.useNavigationGuard();return ()=>h(Editor);}});
+  const app=renderer.createApp(defineComponent({setup(){
+    page=pages.usePageDialogs();return ()=>h(Layout);
+  }}));
+  const host=node('host');
+  app.mount(host);
+  const close=()=>host.children[0].props.onClick({preventDefault(){},stopPropagation(){}});
+  field.setValue('元の値');close();assert.equal(actions,1);
+  field.updateValue('変更');close();close();
+  assert.equal(page.current.value.kind,'confirm');assert.equal(actions,1);
+  page.finish(false);await new Promise(resolve=>setTimeout(resolve,220));
+  assert.equal(actions,1);assert.equal(field.getValue(),'変更');assert.equal(page.current.value,null);
+  field.updateValue('元の値');close();assert.equal(actions,2);
+  field.setValue('');field.updateValue('新規');
+  const navigation=nav.run(action);assert.equal(page.current.value.kind,'confirm');
+  page.finish(true);await navigation;assert.equal(actions,3);
+  close();page.finish(true);await new Promise(resolve=>setTimeout(resolve,220));
+  assert.equal(actions,4);
+  field.setValue('新規');await nav.run(action);assert.equal(actions,5);
+  app.unmount();
+}
+{
+  // 実元号の選択を解除しても転記した元号名と開始年は未保存。取消時は入力を保つ。
+  let asked=0;
+  const view=mount('CalendarSetting',{
+    request:requestFor({'/GetCalendarList.php':{CalendarList:[]},'/GetEraMasterOptions.php':[{EraMasterId:1,EraName:'令和',StartYear:'2019'}]}),
+    dialogs:{...dialogs,confirm:async()=>{asked++;return false;}},isAdmin:false
+  });
+  await settle();await click(view.buttons('SuccessButton')[0]);
+  const toggle=async checked=>{
+    view.nodes().find(n=>n.props.role==='switch').props.onChange({target:{checked}});
+    await settle();
+  };
+  await toggle(true);
+  view.nodes().find(n=>n.tag==='select').props.onChange({target:{selectedIndex:1}});
+  await settle();await toggle(false);
+  for(const variant of ['ClearButton','CloseButton']){
+    view.buttons(variant)[0].subTree.props.onClick({preventDefault(){},stopPropagation(){}});
+    await settle();
+    assert.equal(get(view.field('元号名')),'令和');
+    assert.equal(get(view.field('開始年')),'2019');
+  }
+  assert.equal(asked,2);
+  view.close();
+}
+{
+  const biography=[1,1,2].map((id,i)=>({CharaId:id,CharaName:'人物'+id,BiographyId:i+1,Content:'経歴'+i,UpdateDate:'v1'}));
+  const view=mount('BiographyList',{request:requestFor({'/GetBiographyList.php':biography,'/GetCharacterList.php':[]}),dialogs,isAdmin:false});
+  await settle();assert.equal(view.find('TableComponent',p=>p.rowKey==='CharaId').props.rows.length,2);
+  await click(view.buttons('PrimaryButton ButtonSmall')[0]);
+  assert.deepEqual(view.find('TableComponent',p=>p.rowKey==='BiographyId').props.rows.map(r=>r.BiographyId),[1,2]);
+  view.close();
+}
 
 // 作品作成と共通情報は、利用者が選んだジャンルを公開ref経由で送信する。
 {
@@ -137,7 +212,7 @@ for(const [kind,label] of [['Story','ストーリー'],['Plot','プロット'],[
   const api=requestFor({});let fail=false;
   const request=async(url,method,payload)=>{
     if(url.startsWith('/Get'+kind+'List.php'))return ok({PlotList:[],[kind+'List']:[parent],['Selected'+kind]:url.includes('?')?parent:null,[kind+'RowList']:url.includes('?')?[child]:[],CharacterList:[],SerifList:[],TemplateRows:[{IndexNum:1,StructureType:1,Content:'雛形'}]});
-    if(url.startsWith('/Save')){writes.push({url,payload});return fail?{Success:false,Message:'競合'}:ok({});}
+    if(url.startsWith('/Save')){writes.push({url,payload});return fail?{Success:false,Message:'競合'}:ok({[kind+'Id']:1,UpdateDate:'parent-v1'});}
     return api(url,method,payload);
   };
   const view=mount(kind==='Exchange'?'ExchangeSetting':kind+'Creation',{request,dialogs,isAdmin:false});await settle();
@@ -166,8 +241,12 @@ for(const [kind,label] of [['Story','ストーリー'],['Plot','プロット'],[
   assert.equal(new Set(writes[0].payload.Rows.map(row=>row.localKey)).size,2,'既存行を編集した後もキーを重複させない');
   assert.equal(get(view.field(label+'名')),'新規'+label,'保存失敗時は入力を保持');
   fail=false;await click(view.buttons('SaveButton')[0]);
-  await click(view.buttons('PrimaryButton ButtonSmall')[0]);await editCard(0);
+  assert.equal(get(view.field(label+'名')), '登録済み', '保存後も同じダイアログで採番済みデータを編集できる');
+  await editCard(0);
+  if(kind!=='Plot') set(view.find('CheckBoxComponent',p=>p.label==='回想内のセリフとして扱う'),true);
   set(view.find('TextAreaComponent',p=>p.label==='内容'),'行変更');await commit();await click(view.buttons('SaveButton')[0]);
+  if(kind!=='Plot')assert.equal(writes.at(-1).payload.Rows[0].Flashback,true);
+  assert.equal(writes.at(-1).payload[kind+'Id'],1);
   assert.equal(writes.at(-1).payload.UpdateDate,'parent-v1');assert.equal(writes.at(-1).payload.Rows[0].UpdateDate,'child-v1');assert.deepEqual(writes.at(-1).payload.RowsSnapshot,[{[kind+'RowId']:2,UpdateDate:'child-v1'}]);view.close();
   const searchView=mount(kind==='Exchange'?'ExchangeSetting':kind+'Creation',{request,dialogs,isAdmin:false,targetId:'2',targetParentId:'1'});await settle();await settle();assert.equal(get(searchView.find('TextAreaComponent',p=>p.label==='内容')),'保存済みの行');searchView.close();
 }
@@ -252,7 +331,8 @@ for (const [screen,kind,id,label] of [
 {
  const writes=[];const row={SerifId:1,Content:'セリフ',Monologue:true,UpdateDate:'serif-v1'};
  const view=mount('SerifSetting',{request:requestFor({'/GetSerifList.php':{SerifList:[row],CharacterList:[]}},writes),dialogs,isAdmin:false});await settle();await click(view.buttons('PrimaryButton ButtonSmall')[0]);
- const monologue=view.find('CheckBoxComponent',p=>p.label==='モノローグ');assert.equal(get(monologue),true);set(monologue,false);await click(view.buttons('SaveButton')[0]);assert.equal(writes[0].payload.Monologue,false);assert.equal(writes[0].payload.UpdateDate,'serif-v1');view.close();
+ set(view.find('CheckBoxComponent',p=>p.label==='回想内のセリフとして扱う'),true);
+ const monologue=view.find('CheckBoxComponent',p=>p.label==='モノローグ');assert.equal(get(monologue),true);set(monologue,false);await click(view.buttons('SaveButton')[0]);assert.equal(writes[0].payload.Flashback,true);assert.equal(writes[0].payload.Monologue,false);assert.equal(writes[0].payload.UpdateDate,'serif-v1');view.close();
 }
 // リサイズした幅は見出しと本文セルの両方へ反映する。本文に200pxの上限を持たせない。
 {
@@ -290,6 +370,7 @@ for (const [screen,kind,id,label] of [
  const report=view.find('SelectBoxComponent',p=>p.options.some(option=>option.value==='Document'));
  set(report,'Story');report.emit('value-change');await settle();
  assert.equal(view.all().filter(i=>i.type.__name==='CheckBoxComponent').length,2);
+ assert.equal(view.all().some(c=>c.props.modelValue && c.props.guardChanges),false,'出力設定は変更破棄確認の対象外');
  const story=view.find('SelectBoxComponent',p=>p.label==='ストーリー');assert.equal(story.props.hideListButton,false);set(story,'1');await click(view.buttons('SuccessButton')[0]);assert.equal(payload.ReportType,'Story');assert.equal(payload.StoryId,'1');
  set(report,'Plot');report.emit('value-change');await settle();const plot=view.find('SelectBoxComponent',p=>p.label==='プロット');assert.equal(plot.props.hideListButton,false);set(plot,'2');await click(view.buttons('SuccessButton')[0]);assert.equal(payload.PlotId,'2');
  view.close();
@@ -315,8 +396,17 @@ for (const [screen,kind,id,label] of [
 {
  let moved;let focused=false;
  const heading={textContent:'明細',getBoundingClientRect:()=>({top:150}),setAttribute(){},focus(){focused=true;}};
- const target={querySelectorAll:()=>[heading],getBoundingClientRect:()=>({top:50}),scrollTop:20,scrollTo:options=>moved=options};
- const view=mount('DialogSectionNavigation',{target});await settle();view.nodes().find(el=>el.tag==='button').props.onClick();await settle();assert.equal(moved.top,120);assert.equal(focused,true);view.close();
+ let onScroll;
+ const first={...heading,textContent:'基本',getBoundingClientRect:()=>({top:50})};
+ const target={querySelectorAll:()=>[first,heading],getBoundingClientRect:()=>({top:50}),scrollTop:20,scrollHeight:420,clientHeight:300,
+   addEventListener:(name,fn)=>onScroll=fn,removeEventListener:()=>onScroll=undefined,scrollTo:options=>moved=options};
+ const view=mount('DialogSectionNavigation',{target});await settle();
+ const buttons=view.nodes().filter(el=>el.tag==='button');
+ assert.equal(buttons[0].props['aria-current'],'location');
+ buttons[1].props.onClick();await settle();assert.equal(moved.top,120);assert.equal(focused,true);
+ target.scrollTop=120;onScroll();await settle();
+ assert.equal(buttons[1].props['aria-current'],'location');
+ view.close();assert.equal(onScroll,undefined);
 }
 assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後にスピナーを残さない');
 

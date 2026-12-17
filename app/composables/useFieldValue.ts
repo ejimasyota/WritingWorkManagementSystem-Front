@@ -1,3 +1,4 @@
+import { trackInput } from './useDiscardGuard';
 import { shallowRef } from 'vue';
 
 /**
@@ -9,7 +10,12 @@ export function useFieldValue<T>(fallback: T, changed: () => void = () => {}) {
   const copy = (value: T): T => Array.isArray(value) ? [...value] as T : value;
   const value = shallowRef<T>(copy(fallback));
 
-  function setValue(next: T) {
+  let baseline = JSON.stringify(fallback);
+  trackInput(() => JSON.stringify(value.value) !== baseline);
+
+  // 連動項目の自動入力や表記変換では、読込時の比較元を保持する。
+  function setValue(next: T, mode?: 'draft') {
+    if (mode !== 'draft') baseline = JSON.stringify(next);
     value.value = copy(next);
   }
 
@@ -18,7 +24,7 @@ export function useFieldValue<T>(fallback: T, changed: () => void = () => {}) {
   }
 
   function updateValue(next: T) {
-    setValue(next);
+    value.value = copy(next);
     changed();
   }
 

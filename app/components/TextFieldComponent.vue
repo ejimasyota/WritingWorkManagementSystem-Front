@@ -103,8 +103,8 @@ function getFiles(): File[] {
 }
 
 /** ファイル入力は空文字のセット時にブラウザ側の選択も解除する。 */
-function setInputValue(next: string) {
-  setValue(next);
+function setInputValue(next: string, mode?: 'draft') {
+  setValue(next, mode);
   if (props.type === 'file' && next === '' && input.value) input.value.value = '';
 }
 
@@ -124,6 +124,7 @@ defineExpose({
 
 <template>
   <FieldFrame
+    :label-width="labelWidth"
     :inline="inline"
     :label="label"
     :input-id="id"
@@ -176,7 +177,7 @@ defineExpose({
       </ButtonComponent>
     </div>
 
-    <BaseDialog v-model="editorOpen" title="詳細" size="DialogMedium">
+    <BaseDialog guard-changes v-model="editorOpen" title="詳細" size="DialogMedium">
       <TextAreaComponent
         inline
 

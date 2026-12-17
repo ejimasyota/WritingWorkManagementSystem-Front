@@ -57,7 +57,17 @@ const chartVisible = ref(false);
 const chartNames = ref<string[]>([]);
 const chartFilterOpen = ref(false);
 const chartFilterAnchor = ref<HTMLElement | null>(null);
-const filteredRows = ref<WorkSettingRow[]>([]);
+const byCharacter = computed(() => {
+  const groups = new Map<string, WorkSettingRow>();
+  for (const row of rows.value) {
+    const key = String(row.CharaId);
+    const group = groups.get(key);
+    if (group) group.Count = Number(group.Count) + 1;
+    else groups.set(key, { ...row, Count: 1 });
+  }
+  return [...groups.values()];
+});
+const events = computed(() => rows.value.filter(row => String(row.CharaId) === selectedCharacterId.value));
 const detailOpen = ref(false);
 const detailLoading = ref(false);
 const detailRow = ref<CharacterRow>();
@@ -105,10 +115,17 @@ const columns: TableColumn[] = [{
   sortable: true
 }, ...metadataColumns()];
 
-/** 一覧で絞り込まれた行へ、年表側のキャラ名フィルタを重ねる。 */
-const chartNameOptions = computed(() => [...new Set(filteredRows.value.map(row => String(row.CharaName || '')))].sort((left, right) => left.localeCompare(right, 'ja')));
+const characterColumns: TableColumn[] = [
+  ...columns.slice(0, 2), { key: 'Count', label: '経歴数', sortable: true, type: 'number' }
+];
+const visibleCharacters = ref<Set<string> | null>(null);
+const chartRows = computed(() => rows.value.filter(row => !visibleCharacters.value || visibleCharacters.value.has(String(row.CharaId))));
+function filterChart(groups: Record<string, unknown>[]) {
+  visibleCharacters.value = new Set(groups.map(row => String(row.CharaId)));
+}
+const chartNameOptions = computed(() => [...new Set(chartRows.value.map(row => String(row.CharaName || '')))].sort((left, right) => left.localeCompare(right, 'ja')));
 const timeline = computed(() => {
-  const target = filteredRows.value.filter(row => !chartNames.value.length || chartNames.value.includes(String(row.CharaName || '')));
+  const target = chartRows.value.filter(row => !chartNames.value.length || chartNames.value.includes(String(row.CharaName || '')));
   const entries: TimelineEntry[] = target.flatMap(row => {
     const date = parseTimelineDateValue(row.EventDate);
     if (!date) return [];
@@ -211,7 +228,7 @@ function updateAge() {
   const date = parseFlexibleDate(fields.getValue('EventDate', ''));
   const birth = parseFlexibleDate(String(character?.BirthDate || ''));
   const age = date && birth ? calculateAge(date, birth) : -1;
-  fields.setValue('Age', age >= 0 ? String(age) : '');
+  fields.setValue('Age', age >= 0 ? String(age) : '', 'draft');
 }
 
 function selectRow(row: WorkSettingRow) {
@@ -355,6 +372,13 @@ async function showCharacter() {
 /** 新規登録は入力状態を初期化してから同じダイアログを開く。 */
 
 
+function addEvent() {
+  const id = selectedCharacterId.value;
+  clear();
+  form.CharaId = selectedCharacterId.value = id;
+  fields.setValue('CharaId', id);
+}
+
 function openNew() {
   if (!canEdit.value || saving.value || loading.value) return;
   clear();
@@ -411,10 +435,10 @@ onMounted(async () => {
     </div>
     <TableComponent
       v-show="!chartVisible"
-      :rows="rows"
-      :columns="columns"
-      row-key="BiographyId"
-      @result-change="filteredRows = $event"
+      :rows="byCharacter"
+      :columns="characterColumns"
+      @result-change="filterChart"
+      row-key="CharaId"
       :hide-meta="hideMeta"
       :loading="loading"
     >
@@ -502,7 +526,7 @@ onMounted(async () => {
       :saving="false"
       :dialogs="dialogs"
     />
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"
@@ -559,6 +583,12 @@ onMounted(async () => {
           />
         </div>
       </section>
+      <ButtonComponent v-if="canEdit && selectedCharacterId" variant="SecondaryButton" discard @click="addEvent">追加</ButtonComponent>
+      <TableComponent v-if="events.length" :rows="events" :columns="columns" row-key="BiographyId" :hide-meta="hideMeta">
+        <template #cell-Detail="{ row }">
+          <ButtonComponent variant="PrimaryButton ButtonSmall" discard @click="selectRow(row as WorkSettingRow)">詳細</ButtonComponent>
+        </template>
+      </TableComponent>
       <template #actions>
         <ButtonComponent
           type="button"

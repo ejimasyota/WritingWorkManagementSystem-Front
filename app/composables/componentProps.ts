@@ -6,6 +6,7 @@ import type { PropType } from "vue";
  */
 export const fieldProps = {
   // 1. ラベル
+  labelWidth: { type: [String, Number], default: 168 },
   label: { type: String, default: "" },
   // 表セルや既存ラベル内では、外側の余白・見出しを追加しない。
   inline: Boolean,

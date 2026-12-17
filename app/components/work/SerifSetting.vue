@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NarrativeSpeakerField from './NarrativeSpeakerField.vue';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
 import { useOperationSpinner } from '../../composables/useOperationSpinner';
 import { useInputFields } from '../../composables/useInputFields';
@@ -20,6 +21,7 @@ const props = defineProps<{
   targetParentId?: string;
 }>();
 const spinner = useOperationSpinner();
+const speakerField = ref<InstanceType<typeof NarrativeSpeakerField>>();
 const fields = useInputFields();
 const work = ref<WorkInfo>();
 const isCreator = ref(false);
@@ -39,6 +41,7 @@ const form = reactive({
   "CharaId": "",
   "Situation": "",
   "Content": "",
+  Flashback: false,
   Monologue: false
 });
 const canAdd = computed(() => initialized.value && !!work.value && (props.isAdmin || isCreator.value));
@@ -60,6 +63,7 @@ const columns: TableColumn[] = [{
   minWidth: 110
 }, {
   "key": "CharaName",
+  format: (value, row) => row.Flashback && value ? '回想 : ' + value : value,
   "label": "発言者",
   "sortable": true,
   "filterable": true
@@ -131,6 +135,7 @@ function selectRow(row: WorkSettingRow) {
   form.CharaId = String(row.CharaId ?? '');
   form.Situation = String(row.Situation ?? '');
   form.Content = String(row.Content ?? '');
+  form.Flashback = !!row.Flashback;
   form.Monologue = !!row.Monologue;
   fields.setValues(form);
   errors.value = {};
@@ -145,6 +150,7 @@ function clear() {
     "CharaId": "",
     "Situation": "",
     "Content": "",
+    Flashback: false,
     Monologue: false
   });
   fields.setValues(form);
@@ -175,8 +181,14 @@ async function save() {
     fields.focus(first);
     return;
   }
+  const speaker = speakerField.value?.getSelection();
+  if (!speaker?.valid) return;
   const payload: Record<string, unknown> = {
     ...values,
+    CharaId: speaker.characterId || null,
+    Speaker: speaker.name || null,
+    Flashback: speaker.flashback,
+    RegisterSpeaker: speaker.register,
     SerifId: selected.value?.SerifId ?? null,
     UpdateDate: selected.value?.UpdateDate ?? null
   };
@@ -274,7 +286,7 @@ onMounted(async () => {
         </ButtonComponent>
       </template>
     </TableComponent>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"
@@ -285,13 +297,19 @@ onMounted(async () => {
       >
         <h3 class="FormSectionTitle">基本</h3>
         <div class="FormGrid">
-          <SelectBoxComponent
-            :ref="el => fields.register('CharaId', el, form.CharaId)"
+          <NarrativeSpeakerField
+            ref="speakerField"
+            class="FormGridFullWidth"
+            :request="request"
+            :dialogs="dialogs"
+            :work-id="work?.WorkId || ''"
             label="発言者"
-            :options="CharaIdOptions"
+            :characters="CharaIdOptions"
+            :name="String(selected?.Speaker || '')"
+            :character-id="form.CharaId"
+            :flashback="form.Flashback"
             :readonly="!canEdit"
-            :error="errors.CharaId"
-           />
+          />
           <div class="FormGridFullWidth">
             <TextFieldComponent
               :ref="el => fields.register('Situation', el, form.Situation)"

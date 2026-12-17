@@ -142,7 +142,7 @@ function moveImage(images: CharacterImage[], from: number, to: number) {
       <div v-else-if="!value.length" class="ImageBoxPlaceholder"><i class="fas" :class="placeholderIcon" aria-hidden="true" /><div>{{ messageFormat('INFO', 'I_0059') }}</div></div>
     </div>
     <TextFieldComponent inline ref="fileInput" type="file" class="Hidden" accept=".jpg,.jpeg,.png,.gif,.webp" multiple @change="add" />
-    <BaseDialog v-model="opened" :title="index === 0 ? '画像（代表画像）' : `画像（${Number(index) + 1}枚目）`" size="DialogLarge">
+    <BaseDialog guard-changes v-model="opened" :title="index === 0 ? '画像（代表画像）' : `画像（${Number(index) + 1}枚目）`" size="DialogLarge">
       <div class="ImageDialogContent">
         <i v-if="failed" class="fa-solid fa-file-circle-xmark ImageMissingIcon ImageMissingIconLarge" :aria-label="messageFormat('INFO', 'I_0058')" />
         <img v-else-if="current" :src="current.Data || current.Path" :alt="caption || '画像'" class="ImageDialogImage" @error="failed = true">

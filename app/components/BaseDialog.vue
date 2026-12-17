@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useDiscardGuard } from '../composables/useDiscardGuard';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { activateDialog, dialogLayer, isTopDialog, releaseDialog } from '../utils/dialogStack';
 interface Props {
   modelValue: boolean;
+  dirty?: boolean;
+  guardChanges?: boolean;
   title?: string;
   size?: string;
   titleIcon?: string;
@@ -26,6 +29,8 @@ let disposed = false;
 const container = ref<HTMLElement>();
 const content = ref<HTMLElement>();
 let previousFocus: HTMLElement | null = null;
+// 保存対象の編集画面だけが未保存確認を行う。子ダイアログは親と独立して判定する。
+const guard = useDiscardGuard(() => !!props.dirty, () => props.modelValue && !!props.guardChanges);
 function close() {
   emit('update:modelValue', false);
   emit('close');
@@ -37,7 +42,8 @@ function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     if (props.closeOnEscape) {
       event.preventDefault();
-      close();
+      if (props.guardChanges) void guard.run(close);
+      else close();
     }
     return;
   }

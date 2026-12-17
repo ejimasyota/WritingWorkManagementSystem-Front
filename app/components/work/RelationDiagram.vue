@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { trackNavigation } from '../../composables/useDiscardGuard';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
 import type { BackendRequest } from '../../types/backend';
 import type { WorkInfo } from '../../types/work';
@@ -615,9 +616,40 @@ async function save() {
     busy.value = false;
   }
 }
-/** 配置範囲だけを等倍で描画し、画像も埋め込んだPNGを生成する。画面のズーム値は変更しない。 */
+trackNavigation(() => objects.value.length !== originalObjects.size || lines.value.length !== originalLines.size
+  || objects.value.some(row => JSON.stringify(originalObjects.get(row.ObjId)) !== JSON.stringify(row))
+  || lines.value.some(row => JSON.stringify(originalLines.get(row.RelationId)) !== JSON.stringify(row)));
 
+const exportOpen = ref(false);
+function exportDiagram() {
+  const format = fields.getValue<string>('format', 'png');
+  exportOpen.value = false;
+  if (format === 'png') return capture();
+  // ユーザー入力をノードIDやMermaid構文として解釈させない。
+  const escape = (value: string) => value.replace(/[&"#|<>{}\[\]\`]/g, ch => '#' + ch.charCodeAt(0) + ';').replace(/\s+/g, ' ');
+  const ids = new Map<string, string>();
+  const source = ['flowchart LR'];
+  objects.value.forEach((row, index) => {
+    const id = 'node' + index;
+    ids.set(row.ObjId, id);
+    const name = row.ObjType === 1 ? character(row)?.CharaName : row.Label;
+    source.push('  ' + id + '["' + escape(String(name || row.Label || id)) + '"]');
+  });
+  for (const line of lines.value) {
+    const from = ids.get(line.SourceObjId);
+    const to = ids.get(line.TargetObjId);
+    if (!from || !to) continue;
+    const label = line.RelationType ? '|"' + escape(line.RelationType) + '"|' : '';
+    source.push('  ' + from + (line.LineType === 1 ? ' -->' : ' ---') + label + ' ' + to);
+  }
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([source.join('\n')], { type: 'text/plain;charset=utf-8' }));
+  link.download = '相関図.mmd';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 
+/** 現在のズーム値を変えずに配置範囲をPNGにする。 */
 async function capture() {
   if (busy.value) return;
   if (!objects.value.length) {
@@ -757,13 +789,13 @@ onMounted(load);
       <ButtonComponent
         type="button"
         variant="SuccessButton"
-        @click="capture"
+        @click="exportOpen = true"
       >
         <i
           class="fas fa-image"
           aria-hidden="true"
         />
-        撮影
+        出力
       </ButtonComponent>
       <ButtonComponent
         type="button"
@@ -968,7 +1000,15 @@ onMounted(load);
       class="RelationDragGhost"
       :style="{left:dragPoint.x+'px',top:dragPoint.y+'px'}"
     >{{ dragPoint.name }}</div>
-    <BaseDialog
+    <BaseDialog v-model="exportOpen" title="出力設定">
+      <SelectBoxComponent :ref="el => fields.register('format', el, 'png')" label="出力形式"
+        :options="[{value:'png',label:'PNG'},{value:'mermaid',label:'Mermaid'}]" />
+      <template #actions>
+        <ButtonComponent variant="CloseButton" @click="exportOpen = false">閉じる</ButtonComponent>
+        <ButtonComponent variant="PrimaryButton" @click="exportDiagram">出力</ButtonComponent>
+      </template>
+    </BaseDialog>
+    <BaseDialog guard-changes
       v-model="groupOpen"
       title="グループ設定"
       size="DialogMedium"

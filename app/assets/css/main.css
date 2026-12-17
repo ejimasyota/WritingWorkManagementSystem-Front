@@ -14,28 +14,22 @@ h3 {
 /* ==========================================================================
  * スクロールバー共通デザイン
  * ========================================================================== */
-/* Webkit系（Chrome, Safari, Edge） */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* 描画できる環境ではつまみにボタンと同じ立体枠を使う。 */
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar { width: 14px; height: 14px; }
+  ::-webkit-scrollbar-track { background: var(--list, #e8e8e4); }
+  ::-webkit-scrollbar-corner { background: var(--surface, #c4c4c4); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--surface, #c4c4c4);
+    border: 2px solid;
+    border-color: var(--raised, white #444 #444 white);
+    border-radius: 0;
+  }
+  ::-webkit-scrollbar-thumb:active { border-color: var(--sunken, #444 white white #444); }
 }
-
-::-webkit-scrollbar-track {
-  background: transparent;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #b0b0b0;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #888;
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
+@supports not selector(::-webkit-scrollbar) {
+  body { scrollbar-color: var(--shadow) var(--list); }
+  body.DarkMode { scrollbar-color: var(--light) var(--list); }
 }
 
 /* ==========================================================================
@@ -51,33 +45,6 @@ h3 {
   border: 1px solid #ffc107;
   border-radius: 8px;
   color: #856404;
-}
-
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #b0b0b0 transparent;
-}
-
-/* ダークモード時のスクロールバー */
-body.DarkMode ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-body.DarkMode ::-webkit-scrollbar-thumb {
-  background: #4a4a6a;
-}
-
-body.DarkMode ::-webkit-scrollbar-thumb:hover {
-  background: #6a6a8a;
-}
-
-body.DarkMode ::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-body.DarkMode * {
-  scrollbar-color: #4a4a6a transparent;
 }
 
 /* 2. HTML・BODY */
@@ -335,7 +302,6 @@ body.DarkMode h3 {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  /* background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); */
   padding: 20px;
 }
 
@@ -418,7 +384,6 @@ body.DarkMode h3 {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  /* background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); */
   padding: 20px;
 }
 
@@ -1675,7 +1640,6 @@ body.DarkMode .OptionSearchEmpty {
   overflow: hidden;
   padding: 24px;
   position: relative;
-  animation: DialogContainerFadeIn 0.25s ease-out;
 }
 
 @keyframes DialogOverlayFadeIn {
@@ -1687,34 +1651,12 @@ body.DarkMode .OptionSearchEmpty {
   }
 }
 
-@keyframes DialogContainerFadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95) translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
 @keyframes DialogOverlayFadeOut {
   from {
     opacity: 1;
   }
   to {
     opacity: 0;
-  }
-}
-
-@keyframes DialogContainerFadeOut {
-  from {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.95) translateY(-10px);
   }
 }
 
@@ -2104,67 +2046,6 @@ body.DarkMode .FieldErrorIcon .ErrorTooltip {
 
 body.DarkMode .FieldErrorIcon .ErrorTooltip::after {
   border-right-color: #1a1a2e;
-}
-
-/* ==========================================================================
- * スピナー
- * ========================================================================== */
-.SpinnerOverlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 2000;
-  animation: DialogOverlayFadeIn 0.2s ease-out;
-}
-
-.SpinnerContainer {
-  background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 5px 30px rgba(0, 0, 0, 0.3);
-  padding: 30px 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  animation: DialogContainerFadeIn 0.25s ease-out;
-}
-
-.SpinnerTitle {
-  font-size: 16px;
-  font-weight: 600;
-  color: #2c3e50;
-}
-
-.Spinner {
-  width: 50px;
-  height: 50px;
-  border: 4px solid #f3f3f3;
-  border-top: 4px solid #3498db;
-  border-radius: 50%;
-  animation: SpinnerAnimation 1s linear infinite;
-}
-
-@keyframes SpinnerAnimation {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-body.DarkMode .SpinnerContainer {
-  background-color: #16213e;
-}
-
-body.DarkMode .SpinnerTitle {
-  color: #e0e0e0;
 }
 
 /* ==========================================================================
@@ -3439,7 +3320,7 @@ body.DarkMode .ExchangeFeeling {
   top: 0;
   bottom: 0;
   width: 4px;
-  background: linear-gradient(180deg, #3498db 0%, #9b59b6 100%);
+  background: var(--accent);
   transform: translateX(-50%);
   border-radius: 2px;
 }
@@ -3936,7 +3817,7 @@ body.DarkMode .TimelineChartBarDate {
   transform: translateX(-50%);
   width: 3px;
   height: 20px;
-  background: linear-gradient(180deg, #3498db, #9b59b6);
+  background: var(--accent);
   border-radius: 2px;
 }
 
@@ -4885,157 +4766,6 @@ body.DarkMode .WbsPermissionNote {
 }
 
 /* ==========================================================================
- * WBS：WBS一覧（親画面）
- * タスクを束ねる単位をカード形式で並べる。
- * ストーリー作成・プロット作成の各画面と操作感を揃えるため、
- * 同じフォルダ風の見た目とし、WBS固有の情報（件数・期間・進捗率）を載せる。
- * ========================================================================== */
-.WbsFolderGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 240px));
-  justify-content: start;
-  align-items: stretch;
-  gap: 16px;
-}
-
-.WbsFolderEmpty {
-  grid-column: 1 / -1;
-  padding: 50px;
-  text-align: center;
-  color: #999;
-}
-
-.WbsFolderCard {
-  position: relative;
-  border: 1px solid #dccb7a;
-  border-radius: 18px;
-  background: #fff6bf;
-  box-shadow: 0 10px 24px rgba(89, 72, 24, 0.12);
-  cursor: pointer;
-  overflow: hidden;
-}
-
-/* フォルダの見出し部分（つまみ） */
-.WbsFolderTab {
-  height: 14px;
-  width: 120px;
-  margin-left: 18px;
-  background: #efd36c;
-  border-radius: 0 0 12px 0;
-}
-
-.WbsFolderBody {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 170px;
-  padding: 18px;
-}
-
-.WbsFolderName {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.4;
-  color: #4b3e12;
-  word-break: break-word;
-}
-
-.WbsFolderBadgeArea {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.WbsFolderBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  color: #6b5615;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.WbsFolderBadge.Delayed {
-  background: rgba(231, 76, 60, 0.12);
-  color: #c0392b;
-}
-
-/* 進捗率（バーの上に数値を重ねる） */
-.WbsFolderProgress {
-  position: relative;
-  height: 18px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  overflow: hidden;
-}
-
-.WbsFolderProgressBar {
-  height: 100%;
-  background-color: #3498db;
-}
-
-.WbsFolderProgressText {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  line-height: 18px;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: #4b3e12;
-}
-
-.WbsFolderActionArea {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
-
-body.DarkMode .WbsFolderCard {
-  border-color: #4a4a2a;
-  background: #2a2a1a;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
-}
-
-body.DarkMode .WbsFolderTab {
-  background: #45401f;
-}
-
-body.DarkMode .WbsFolderName {
-  color: #f0e6c0;
-}
-
-body.DarkMode .WbsFolderBadge {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f0e6c0;
-}
-
-body.DarkMode .WbsFolderBadge.Delayed {
-  background: rgba(255, 107, 107, 0.16);
-  color: #ff6b6b;
-}
-
-body.DarkMode .WbsFolderProgress {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-body.DarkMode .WbsFolderProgressText {
-  color: #f0e6c0;
-}
-
-/* 狭い画面ではカードを中央に寄せる */
-@media screen and (max-width: 768px) {
-  .WbsFolderGrid {
-    justify-content: center;
-  }
-}
-
-/* ==========================================================================
  * WBS：タスク一覧テーブル＋チャート
  * 左の見出し列とチャート列を1つのテーブルに持たせるため、行位置を揃える処理は不要。
  * 横スクロール時に見出し列を固定するには position:sticky が必要だが、
@@ -5536,7 +5266,7 @@ body.DarkMode .MobileDropdownItem:hover { background: #2a2a4e; }
 
 /* 旧 CloseDialogWithAnimation の終了アニメーション。 */
 .Dialog-leave-active { animation: DialogOverlayFadeOut 0.2s ease-in forwards; }
-.Dialog-leave-active .DialogContainer { animation: DialogContainerFadeOut 0.2s ease-in forwards; }
+
 
 /* 旧 Index.js / Dialog.js のログイン・利用規約用インライン指定。 */
 .CountdownArea.Active { display: block; }
@@ -5790,3 +5520,554 @@ body.DarkMode .DialogBodyActions { border-color: #526173; }
 @media (max-width: 768px) { .ImageListEditor .ImageListGrid { grid-template-columns: minmax(0, 1fr); } }
 
 .CharaTagCard .TagNameButton { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0; line-height: 20px; }
+
+/* クラシックテーマ。上下左右の明暗を入れ替えて押し込みを表現する。 */
+body {
+  --canvas: #a6a6a6;
+  --surface: #c4c4c4;
+  --label: #d2d2d2;
+  --field: #f4f4ef;
+  --list: #e8e8e4;
+  --ink: #141414;
+  --muted-ink: #353535;
+  --light: #fafafa;
+  --shadow: #797979;
+  --edge: #444;
+  --rule: #a0a0a0;
+  --title: #142d69;
+  --accent: #142d69;
+  --selection: #cedaf1;
+  --danger: #811818;
+  --tip: #ffffdd;
+  --period: #c7d4e2;
+  --point: #d8cde0;
+  --child: #c6d9d1;
+  --delay: #eed0c9;
+  --today: #f1e7ae;
+}
+body.DarkMode {
+  --canvas: #212224;
+  --surface: #393a3d;
+  --label: #454649;
+  --field: #222326;
+  --list: #292a2d;
+  --ink: #efefef;
+  --muted-ink: #d3d3d3;
+  --light: #747579;
+  --shadow: #212225;
+  --edge: #121315;
+  --rule: #515257;
+  --title: #233e74;
+  --accent: #bed2fc;
+  --selection: #3b4a64;
+  --danger: #ffb3ac;
+  --tip: #474432;
+  --period: #364964;
+  --point: #514057;
+  --child: #314d43;
+  --delay: #653c37;
+  --today: #59522f;
+}
+body, body.DarkMode {
+  --raised: var(--light) var(--edge) var(--edge) var(--light);
+  --sunken: var(--edge) var(--light) var(--light) var(--edge);
+  font-family: Tahoma, 'MS PGothic', 'Meiryo', sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--canvas);
+  transition: none;
+}
+body :is(.ContentArea,.Card,.LoginCard,.RegistrationCard,.DialogContainer,.Sidebar),
+body.DarkMode :is(.ContentArea,.Card,.LoginCard,.RegistrationCard,.DialogContainer,.Sidebar) {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid;
+  border-color: var(--raised);
+  border-radius: 0;
+  box-shadow: none;
+}
+body .Sidebar { flex-shrink: 0; padding: 3px; }
+body .SidebarHeader, body .ContentHeader, body .DialogContainer .DialogTitle,
+body .LoginTitle, body .RegistrationTitle {
+  background: var(--title);
+  color: #fff;
+  padding: 6px 10px;
+  margin: 0 0 12px;
+  border: 0;
+  border-radius: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 700;
+  text-align: left;
+}
+body .SidebarHeader { margin-bottom: 6px; }
+body .SidebarHeader h1 { font-size: 15px; }
+body .ContentHeader :is(.ContentTitle,.WelcomeMessage,.UserIdDisplay,.ContentHeaderHelpIcon) {
+  color: inherit;
+  margin: 0;
+}
+body .ContentHeader .ContentTitle { font-size: 16px; }
+body .ContentHeader .WelcomeMessage { font-size: 13px; }
+body .ContentHeader .WorkRoleBadge {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-weight: 400;
+}
+body .SidebarMenu {
+  padding: 4px;
+  margin: 2px;
+  background: var(--list);
+  border: 2px solid;
+  border-color: var(--sunken);
+}
+body .SidebarGroup + .SidebarGroup { margin-top: 10px; }
+body .SidebarGroupTitle {
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  padding: 5px 7px;
+  font-size: 13px;
+}
+body .SidebarItem {
+  color: var(--ink);
+  padding: 7px 12px;
+  transition: none;
+}
+body .SidebarGroup .SidebarItem { padding-left: 20px; }
+body .Sidebar .SidebarItem:hover { background: var(--selection); }
+body .Sidebar .SidebarItem.Active {
+  color: white;
+  background: var(--title);
+  outline: 1px dotted #fff;
+  outline-offset: -3px;
+}
+body .SidebarFooter { padding: 6px; border: 0; }
+body .SidebarVersion { color: var(--muted-ink); }
+body .MainContentWrapper { padding: 10px; }
+body .ContentArea { padding: 12px; min-height: calc(100vh - 20px); }
+body .WorkTitle, body.DarkMode .WorkTitle {
+  background: var(--label);
+  color: var(--ink);
+  border: 1px solid;
+  border-color: var(--sunken);
+  border-radius: 0;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+body :is(.LoginCard,.RegistrationCard) { padding: 16px; }
+body :is(.LoginSubtitle,.RegistrationSubtitle,.HintText) { color: var(--muted-ink); }
+body :is(.LoginIcon,.RegistrationIcon) { display: none; }
+
+/* ダイアログとタブ */
+body .DialogOverlay { background: rgb(0 0 0 / 28%); }
+body .DialogContainer { padding: 3px; }
+body .DialogContainer .DialogTitle { margin: 0; }
+.DialogContainer > .DialogContent { padding: 14px; }
+.DialogContainer > :is(.DialogBodyActions,.DialogButtonArea) {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 2px groove var(--light);
+  background: var(--surface);
+}
+body .DialogContainer .DialogSectionNavigation {
+  margin: 0;
+  padding: 10px 10px 0;
+  gap: 2px;
+  border-bottom: 1px solid var(--light);
+}
+body .DialogContainer .DialogSectionNavigation button, body .TabButton {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid;
+  border-color: var(--raised);
+  border-radius: 0;
+  padding: 7px 12px;
+  outline-offset: -4px;
+}
+.DialogSectionNavigation button::before { content: none; }
+body .DialogContainer .DialogSectionNavigation button:hover, body .TabButton:hover { background: var(--label); }
+body .DialogContainer .DialogSectionNavigation button[aria-current], body .TabButton.Active {
+  background: var(--label);
+  border-bottom-color: var(--label);
+  border-top: 2px solid var(--accent);
+  font-weight: 700;
+  color: var(--ink);
+}
+body .FormSectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 12px;
+  border: 0;
+  font-size: 14px;
+  color: var(--ink);
+}
+.FormSectionTitle::after { content: ''; flex: 1; border-top: 2px groove var(--light); }
+.FormSection + .FormSection { margin-top: 20px; }
+
+/* ラベルは既存の labelWidth を維持する。 */
+body .FormGroup > .LabelStyle:not(:empty), body .DialogContent > .LabelStyle {
+  max-width: 100%;
+  background: var(--label);
+  color: var(--ink);
+  border: 1px solid;
+  border-color: var(--light) var(--shadow) var(--shadow) var(--light);
+  padding: 3px 7px;
+  margin-bottom: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+body .DialogContent > .LabelStyle { width: 168px; }
+.NarrativeContentControls { align-items: flex-start; gap: 12px; }
+.NarrativeContentControls > .FormGroup { margin: 0; display: flex; flex-direction: column; }
+.NarrativeContentControls > .ButtonClass { align-self: flex-end; }
+body :is(.InputForm,.SelectForm,.TextAreaForm), body.DarkMode :is(.InputForm,.SelectForm,.TextAreaForm) {
+  background-color: var(--field);
+  border: 2px solid;
+  border-color: var(--sunken);
+  color: var(--ink);
+  border-radius: 0;
+  padding-block: 6px;
+  padding-left: 8px;
+  font-family: inherit;
+  box-shadow: none;
+  transition: none;
+}
+body .SelectForm { appearance: auto; background-image: none; padding-right: 4px; }
+body .SelectForm option { color: var(--ink); background-color: var(--field); }
+body :is(.InputForm,.SelectForm,.TextAreaForm):focus, body.DarkMode :is(.InputForm,.SelectForm,.TextAreaForm):focus {
+  border-color: var(--sunken);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+  box-shadow: none;
+}
+body .FormGroup:focus-within > .LabelStyle:not(:empty) { color: var(--accent); font-weight: 700; }
+body :is(.InputForm,.SelectForm,.TextAreaForm).HasError, body.DarkMode :is(.InputForm,.SelectForm,.TextAreaForm).HasError { border-color: var(--danger); }
+body :is(.InputForm,.SelectForm,.TextAreaForm):disabled {
+  background-color: var(--label);
+  color: var(--muted-ink);
+  -webkit-text-fill-color: currentColor;
+}
+body :is(input[type="checkbox"],input[type="radio"]) { accent-color: var(--accent); }
+body .ToggleSwitchSlider {
+  border: 1px solid;
+  border-color: var(--sunken);
+  background: var(--shadow);
+  border-radius: 0;
+  transition: none;
+}
+body .ToggleSwitchControl input:checked + .ToggleSwitchSlider { background: var(--title); }
+body .ToggleSwitchControl input:focus-visible + .ToggleSwitchSlider { outline: 1px dotted var(--ink); outline-offset: 2px; }
+body .ToggleSwitchSlider::before {
+  box-sizing: border-box;
+  top: 1px;
+  left: 1px;
+  border: 2px solid;
+  border-color: var(--raised);
+  background: var(--surface);
+  border-radius: 0;
+  transition: none;
+}
+
+/* 押しボタン */
+body :is(.ButtonClass,.PaginationButton,.SidebarFooter .SidebarItem,.SidebarHeader button,.MenuToggle,.ZoomButton,.NotificationPanelDismiss),
+body.DarkMode :is(.ButtonClass,.PaginationButton,.SidebarFooter .SidebarItem,.SidebarHeader button,.MenuToggle,.ZoomButton,.NotificationPanelDismiss) {
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid;
+  border-color: var(--raised);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: inherit;
+  font-weight: 400;
+  text-align: center;
+  justify-content: center;
+  transition: none;
+}
+body .SidebarHeader button { font-size: 14px; padding: 4px 6px; }
+body :is(.ButtonClass,.PaginationButton,.SidebarFooter .SidebarItem,.SidebarHeader button,.MenuToggle,.ZoomButton,.NotificationPanelDismiss):hover:not(:disabled) {
+  background: var(--label);
+  color: var(--ink);
+}
+body .ButtonClass:is(.SaveButton,.PrimaryButton,.SuccessButton):not(.ButtonSmall) {
+  outline: 1px solid var(--edge);
+  font-weight: 700;
+}
+body .ButtonClass:is(.DeleteButton,.DangerButton) { color: var(--danger); }
+body :is(button,.TableColumnLabel):focus-visible {
+  outline: 1px dotted currentColor;
+  outline-offset: -4px;
+}
+body :is(.ButtonClass,.PaginationButton,.SidebarFooter .SidebarItem,.SidebarHeader button,.MenuToggle,.ZoomButton,.NotificationPanelDismiss):active:not(:disabled),
+body .PaginationButton.Active, body .PaginationButton.Active:disabled {
+  border-color: var(--sunken);
+  background: var(--label);
+  color: var(--ink);
+  opacity: 1;
+}
+
+/* 一覧 */
+body .DataTable, body.DarkMode .DataTable {
+  background: var(--list);
+  color: var(--ink);
+  border-radius: 0;
+  border: 2px solid;
+  border-color: var(--sunken);
+  box-shadow: none;
+}
+body .DataTable thead, body.DarkMode .DataTable thead,
+body .WbsTaskTable thead .WbsFixedCol, body.DarkMode .WbsTaskTable thead .WbsFixedCol {
+  background: var(--surface);
+  color: var(--ink);
+}
+body .DataTable th, body.DarkMode .DataTable th {
+  border-color: var(--shadow);
+  box-shadow: inset 1px 1px var(--light);
+  padding-block: 8px;
+  font-weight: 500;
+}
+body .TableFilterButton { color: var(--muted-ink); }
+body .TableFilterButton.Active { color: var(--accent); }
+body .DataTable td, body.DarkMode .DataTable td { border-color: var(--rule); }
+body .DataTable tbody tr:hover, body.DarkMode .DataTable tbody tr:hover,
+body .WbsTaskTable tbody tr:hover .WbsFixedCol, body.DarkMode .WbsTaskTable tbody tr:hover .WbsFixedCol { background: var(--selection); }
+body .StoryList .StoryItem:not(.Dragging,.DragOver) {
+  background: var(--list);
+  border: 1px solid;
+  border-color: var(--sunken);
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 4px;
+}
+body .StoryList .StoryItem:not(.Dragging,.DragOver):hover { background: var(--selection); }
+body .StoryList :is(.StoryNumber,.StoryDragHandle) { background: transparent; color: var(--muted-ink); border: 0; }
+body .StoryList .StoryNarrator { color: var(--muted-ink); font-size: 13px; font-weight: 600; }
+body :is(.TextAreaForm,.StoryText,.PlotRowContent) { line-height: 1.85; letter-spacing: .015em; font-size: 15px; }
+@media (min-width: 769px) {
+  body .ButtonClass { padding: 7px 16px; }
+  body .ButtonClass.ButtonSmall { padding: 5px 10px; font-size: 13px; }
+  body :is(.InputForm,.SelectForm), body .InputWithButton > .ButtonClass { height: 36px; min-height: 36px; }
+  body .DataTable:not(.WbsTaskTable) td { padding-block: 7px; }
+}
+@media (max-width: 768px) {
+  body .SidebarHeader { padding-left: 56px; }
+  body .SidebarItem { min-height: 44px; }
+  body .DataTable:not(.WbsTaskTable) tbody tr {
+    background: var(--list);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body .DataTable td::before { color: var(--muted-ink); }
+  .NarrativeContentControls > .FormGroup { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .DialogContainer, body .DialogOverlay { animation: none; }
+}
+
+/* メニュー、検索、選択リスト */
+body .FilterDropdown {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid;
+  border-color: var(--raised);
+  padding: 2px;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .FilterDropdown :is(.FilterDropdownClear,.MobileDropdownItem,.FilterDropdownOption) {
+  color: var(--ink);
+  border-color: var(--shadow);
+}
+body .FilterDropdown :is(.FilterDropdownClear,.MobileDropdownItem,.FilterDropdownOption):hover,
+body .FilterDropdown .FilterDropdownOption:focus-within {
+  color: white;
+  background: var(--title);
+}
+body .FilterDropdown :is(.MobileSortIndicator,.MobileFilterSummary) { color: inherit; }
+body :is(.TableFilterBadge,.MobileFilterCount,.SidebarBadge,.NotificationBadge,.NotificationPanelItemCount) {
+  color: white;
+  background: var(--title);
+  border-radius: 0;
+  border: 1px solid var(--light);
+}
+body :is(.RecordCount,.EmptyTableCell,.TagCountLabel,.OptionSearchEmpty,.TagSelectEmpty,.CharaTagCardEmpty,
+  .NotificationPanelEmpty,.NotificationPanelItemDate,.ImageListScreen,.ExchangeFeeling,.ClassChartEmpty,
+  .ChapterCardMeta,.ChapterCardSectionLabel,.ChapterCardEmpty,.WbsPermissionNote,.HistoryDiffEmpty) {
+  color: var(--muted-ink);
+}
+body :is(.LinkText,.KeywordContentPreview,.KeywordSearchContentCell,.HistoryDetailCell,.ContentHeaderHelpIcon) {
+  color: var(--accent);
+}
+body .ContentHeader .ContentHeaderHelpIcon { color: white; }
+body :is(.AccordionContainer,.DialogSection,.SettingsSection,.ClassChartGroup,.RelationSidebar),
+body.DarkMode :is(.AccordionContainer,.DialogSection,.SettingsSection,.ClassChartGroup,.RelationSidebar) {
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px groove var(--light);
+  border-radius: 0;
+  box-shadow: none;
+}
+body .SettingsSection { padding: 10px; }
+body :is(.DialogSectionTitle,.SettingsSectionTitle,.RelationSidebarTitle,.NotificationPanelSectionTitle) {
+  padding: 4px 7px;
+  border: 0;
+  border-bottom: 1px solid var(--shadow);
+  background: var(--label);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+body :is(.SettingsRowLabel,.ReadOnlyValue,.DatePickerSep,.ImageListName,.HistoryDiffHead,
+  .HistoryDiffPlain,.HistoryDiffLabel,.ClassChartName,.TimelineTitle,.ClassChartDesc,.TimelineDesc) {
+  color: var(--ink);
+}
+body .AccordionContainer .AccordionHeader {
+  padding: 6px 10px;
+  background: var(--label);
+  border: 1px solid;
+  border-color: var(--raised);
+  transition: none;
+}
+body .AccordionContainer .AccordionHeader:hover { background: var(--selection); }
+body .AccordionContainer .AccordionHeader:active { border-color: var(--sunken); }
+body .AccordionHeader :is(.AccordionTitle,.AccordionIcon) { color: var(--ink); }
+body :is(.NotificationPanelSectionBody,.OptionSearchList,.TagSelectDialogList,.TimelineChartScroll,.RelationCanvas,
+  .ImageListThumb,.DialogContentImage,.ImageDialogImage,.TermsContent),
+body.DarkMode :is(.NotificationPanelSectionBody,.OptionSearchList,.TagSelectDialogList,.TimelineChartScroll,
+  .RelationCanvas,.ImageListThumb,.DialogContentImage,.ImageDialogImage,.TermsContent) {
+  border: 2px solid;
+  border-color: var(--sunken);
+  border-radius: 0;
+  color: var(--ink);
+  background-color: var(--list);
+}
+body .OptionSearchList { padding: 2px; gap: 0; }
+body .OptionSearchList .OptionSearchItem, body .NotificationPanel .NotificationPanelItem {
+  background: var(--list);
+  color: var(--ink);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  margin: 0;
+  transition: none;
+  padding: 7px 10px;
+}
+body .OptionSearchList .OptionSearchItem:not(.ReadOnly):hover,
+body .NotificationPanel .NotificationPanelItem:hover { background: var(--selection); }
+body .OptionSearchList .OptionSearchItem.Selected,
+body .OptionSearchList .OptionSearchItem.Selected:hover {
+  color: white;
+  background: var(--title);
+  outline: 1px dotted white;
+  outline-offset: -3px;
+}
+body .FieldErrorIcon .ErrorTooltip, body.DarkMode .FieldErrorIcon .ErrorTooltip {
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--tip);
+  color: var(--ink);
+  box-shadow: none;
+}
+body .FieldErrorIcon .ErrorTooltip::after { display: none; }
+body :is(.HistoryDiffRow,.CountdownArea) { border-radius: 0; border: 1px solid var(--rule); }
+body .HistoryDiffBody .HistoryDiffOld { background: var(--delay); color: var(--ink); }
+body .HistoryDiffBody .HistoryDiffNew { background: var(--child); color: var(--ink); }
+
+/* 画像、タグ、物語の明細 */
+body :is(.ImageListCard,.TimelineContent,.ClassChartNode,.CharacterListItem,.RelationObject,.RelationDragGhost,.DragHandle),
+body.DarkMode :is(.ImageListCard,.TimelineContent,.ClassChartNode,.CharacterListItem,.RelationObject,.RelationDragGhost,.DragHandle) {
+  border: 2px solid;
+  border-color: var(--raised);
+  border-radius: 0;
+  background: var(--label);
+  color: var(--ink);
+  box-shadow: none;
+  transition: none;
+}
+body :is(.ImageListCard,.TimelineContent,.ClassChartNode,.CharacterListItem,.DragHandle):hover {
+  transform: none;
+  background: var(--selection);
+  box-shadow: none;
+}
+body :is(.ImageListCard,.ClassChartNode,.CharacterListItem,.DragHandle):active { border-color: var(--sunken); }
+body :is(.ImageListThumb img,.ImageBox,.TagChip,.TagMasterColor,.CharaTagCard,.CharaTagCardClose,.TagSelectChip,
+  .CharaTagChip,.ExchangeAvatar,.ExchangeSpeaker,.ExchangeBubble,.PlotBadge,.ChapterCardIndex,.StageTreeRootType,
+  .RelationObject img,.RelationGroupBox,.RelationGroupLabel,.RelationResizeHandle,.TrashZone,.ColorPicker) {
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+body .TagSelectChip:not(.Disabled):hover, body .TagSelectChip.Selected {
+  transform: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+body .StoryList .ExchangeSpeaker {
+  background: var(--label);
+  color: var(--ink);
+  border-left: 5px solid var(--ExchangeSpeakerColor);
+  padding: 3px 8px;
+}
+body .StoryList .ExchangeItem:not(.NarrativeAction) .ExchangeBubble {
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid;
+  border-color: var(--sunken);
+  margin-top: 4px;
+}
+body .ExchangeBubble::before, body .ExchangeBubble::after { display: none; }
+body .StoryList .PlotSectionHeader { background: var(--surface); border-bottom: 2px groove var(--light); }
+body .StoryList .PlotBadge { background: var(--label); color: var(--ink); border: 1px solid var(--rule); }
+body .StoryList .StoryItem.Dragging, body .SortableCard.Dragging {
+  transform: none;
+  box-shadow: none;
+  outline: 1px dotted var(--ink);
+}
+body .StoryList .StoryItem.DragOver, body .SortableCard.DragOver {
+  background: var(--selection);
+  outline: 2px solid var(--accent);
+}
+
+/* 相関図、階層図、年表、WBS。設定済みの関係線・グループ・タグ色は保持する。 */
+body .RelationCanvas .RelationObject.selected { outline: 2px dotted var(--accent); box-shadow: none; }
+body .RelationCanvasControls .ZoomButton { transform: none; }
+body .RelationCanvasControls .TrashZone { color: var(--danger); border-color: var(--danger); background: var(--label); }
+body .RelationCanvasControls .TrashZone.active { transform: none; background: var(--delay); }
+body .ClassChartGroup .ClassChartGroupTitle,
+body .TimelineItem .ChapterCardIndex { border-radius: 0; background: var(--title); color: white; }
+body .ClassChartGroup .ClassChartRankLabel { border-radius: 0; background: var(--label); color: var(--ink); }
+body .ClassChartGroup .ClassChartRank, body .TimelineItem .TimelineDate { color: var(--accent); }
+body .TimelineItem::before { border-radius: 0; background: var(--light); border-color: var(--accent); }
+body .TimelineChart .TimelineChartHead { background: var(--surface); border-color: var(--shadow); }
+body .TimelineChart :is(.TimelineChartScaleLabel,.TimelineChartGridUnit) { border-color: var(--rule); }
+body .TimelineChart :is(.TimelineChartLegend,.TimelineChartScaleLabel,.TimelineChartBarDate,.TimelineChartBarLabel,.TimelineChartEmpty) { color: var(--ink); }
+body .TimelineChart :is(.TimelineChartBar,.TimelineChartLegendMark) {
+  background: var(--period);
+  border-color: var(--raised);
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+body .TimelineChart :is(.TimelineChartBar,.TimelineChartLegendMark).Point { background: var(--point); }
+body .TimelineChart .TimelineChartBar.Child { background: var(--child); }
+body .TimelineChart .TimelineChartBar:hover { outline: 1px dotted var(--ink); outline-offset: -4px; box-shadow: none; }
+body .WbsTaskTable tbody :is(.WbsFixedCol,.WbsChartCell) { background: var(--list); }
+body .WbsTaskTable .WbsTaskToggle { color: var(--ink); }
+body .WbsTaskTable .WbsChartGridUnit:is(.Weekend,.Holiday) { background: var(--label); }
+body .WbsTaskTable .WbsChartGridUnit.Today { background: var(--today); }
+body .WbsTaskTable .WbsChartBar {
+  border-radius: 0;
+  background: var(--field);
+  border-color: var(--shadow);
+}
+body .WbsTaskTable .WbsChartBarProgress { background: var(--period); border-radius: 0; }
+body .WbsTaskTable .WbsChartBarDelayed .WbsChartBarProgress { background: var(--delay); }
+body .WbsTaskTable .WbsChartBarDone .WbsChartBarProgress { background: var(--child); }
+body .WbsTaskTable .WbsChartBarLabel { color: var(--ink); text-shadow: none; }
+body .WbsTaskTable .WbsChartOverdue { border-radius: 0; }

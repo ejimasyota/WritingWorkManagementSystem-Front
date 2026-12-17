@@ -423,7 +423,7 @@ onMounted(async () => {
         </div>
       </div>
     </div>
-    <BaseDialog
+    <BaseDialog guard-changes
       v-model="opened"
       :title="dialogTitle"
       size="DialogLarge"

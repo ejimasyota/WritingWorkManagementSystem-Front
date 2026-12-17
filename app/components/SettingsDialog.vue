@@ -144,7 +144,7 @@ async function changePassword() {
       </ButtonComponent>
     </template>
   </BaseDialog>
-  <BaseDialog v-model="passwordOpen" title="パスワード変更">
+  <BaseDialog guard-changes v-model="passwordOpen" title="パスワード変更">
     <form id="ChangePasswordForm" novalidate @submit.prevent="changePassword">
       <TextFieldComponent
         :ref="el => inputFields.register('current', el, password.current)"

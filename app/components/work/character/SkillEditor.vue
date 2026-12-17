@@ -22,7 +22,7 @@
       @click="open(null)"
       ><i class="fas fa-plus" aria-hidden="true" /> 追加</ButtonComponent
     >
-    <BaseDialog v-model="opened" :title="definition.label" size="DialogMedium">
+    <BaseDialog guard-changes v-model="opened" :title="definition.label" size="DialogMedium">
       <SelectBoxComponent
         :ref="(el) => inputFields.register('selectedId', el, selectedId)"
         :label="definition.label"
