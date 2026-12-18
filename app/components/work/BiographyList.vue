@@ -49,6 +49,7 @@ const form = reactive({
 const errors = ref<Record<string, string>>({});
 const formRevision = ref(0);
 const opened = ref(false);
+const formSection = ref<HTMLElement>();
 const dialogTitle = computed(() => {
   let mode = '新規登録';
   if (selected.value) mode = canEdit.value ? '編集' : '詳細';
@@ -94,12 +95,6 @@ const columns: TableColumn[] = [{
   width: 110,
   minWidth: 110
 }, {
-  key: 'CharaName',
-  width: 240,
-  label: 'キャラ名',
-  sortable: true,
-  filterable: true
-}, {
   key: 'EventDate',
   width: 220,
   label: '年月日',
@@ -117,7 +112,9 @@ const columns: TableColumn[] = [{
 }, ...metadataColumns()];
 
 const characterColumns: TableColumn[] = [
-  ...columns.slice(0, 2), { key: 'Count', label: '経歴数', sortable: true, type: 'number' }
+  ...columns.slice(0, 1),
+  { key: 'CharaName', width: 240, label: 'キャラ名', sortable: true, filterable: true },
+  { key: 'Count', label: '経歴数', sortable: true, type: 'number' }
 ];
 const visibleCharacters = ref<Set<string> | null>(null);
 const chartRows = computed(() => rows.value.filter(row => !visibleCharacters.value || visibleCharacters.value.has(String(row.CharaId))));
@@ -224,7 +221,7 @@ async function load() {
 
 
 function updateAge() {
-  selectedCharacterId.value = String(fields.getValue('CharaId', ''));
+  selectedCharacterId.value = String(fields.getValue('CharaId', form.CharaId));
   const character = characters.value.find(row => String(row.CharaId) === selectedCharacterId.value);
   const date = parseFlexibleDate(fields.getValue('EventDate', ''));
   const birth = parseFlexibleDate(String(character?.BirthDate || ''));
@@ -232,7 +229,7 @@ function updateAge() {
   fields.setValue('Age', age >= 0 ? String(age) : '', 'draft');
 }
 
-function selectRow(row: WorkSettingRow) {
+async function selectRow(row: WorkSettingRow) {
   if (saving.value) return;
   selected.value = {
     ...row
@@ -247,6 +244,8 @@ function selectRow(row: WorkSettingRow) {
   fields.setValues(form);
   errors.value = {};
   opened.value = true;
+  await nextTick();
+  formSection.value?.closest('.DialogContent')?.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function clear() {
@@ -353,8 +352,9 @@ async function showCharacter() {
     const finished = await spinner.run(async () => {
       const results = await Promise.all(keys.map(async key => {
         const data = requireSuccess(await props.request<Record<string, Record<string, unknown>[]>>(`/Get${key}List.php`), messageFormat('ERROR', 'E_0003', 'キャラ詳細の取得'));
-        if (!Array.isArray(data?.[key + 'List'])) throw new Error(messageFormat('ERROR', 'E_0026'));
-        return [key, selectionOrder(data[key + 'List'])] as const;
+        const list = data?.[key + 'List'];
+        if (!Array.isArray(list)) throw new Error(messageFormat('ERROR', 'E_0026'));
+        return [key, selectionOrder(list)] as const;
       }));
       if (disposed) return;
       detailMasters.value = Object.fromEntries(results);
@@ -534,11 +534,12 @@ onMounted(async () => {
     >
       <section
         :key="formRevision"
+        ref="formSection"
         class="FormSection"
         aria-label="経歴入力"
       >
         <h3 class="FormSectionTitle">基本</h3>
-        <div>
+        <div v-if="!selected">
           <SelectBoxComponent
             :ref="el => fields.register('CharaId', el, form.CharaId)"
             label="キャラクター"

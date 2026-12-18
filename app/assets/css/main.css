@@ -4755,6 +4755,10 @@ body.DarkMode .ChapterCardMeta {
 /* ==========================================================================
  * WBS：ツールバー
  * ========================================================================== */
+.DialogLarge.WbsDialog {
+  max-width: 1100px;
+}
+
 .WbsToolbar {
   align-items: center;
   flex-wrap: wrap;

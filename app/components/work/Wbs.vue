@@ -26,6 +26,7 @@ const props = defineProps<{
 const auth = useAuthSession();
 const remembered = useState<Record<string, string>>(CONST_VARIABLE.STATE_KEY.WBS_SELECTION, () => ({}));
 const fields = useInputFields();
+const infoFields = useInputFields();
 const spinner = useOperationSpinner();
 const role = ref('');
 const work = ref<WorkInfo>();
@@ -37,15 +38,22 @@ const selected = ref<WorkSettingRow | null>(null);
 const tasks = ref<WorkSettingRow[]>([]);
 const filtered = ref<TableRow[]>([]);
 const assignees = ref<WorkSettingRow[]>([]);
-const parents = ref<WorkSettingRow[]>([]);
 const collapsed = ref<string[]>([]);
 const mode = ref<WbsViewMode>('Month');
-const infoOpen = ref(false);
 const taskOpen = ref(false);
-const editingInfo = ref<WorkSettingRow | null>(null);
 const editingTask = ref<WorkSettingRow | null>(null);
 const errors = ref<Record<string, string>>({});
+const taskErrors = ref<Record<string, string>>({});
 const revision = ref(0);
+const infoRevision = ref(0);
+const taskSnapshot = ref<Record<string, unknown>[]>([]);
+const originalTasks = ref('[]');
+let taskSequence = 0;
+const opened = computed({
+  get: () => !!selected.value,
+  set: value => { if (!value) void load(); }
+});
+const dirtyTasks = computed(() => !!selected.value && (!selected.value.WbsId || JSON.stringify(tasks.value) !== originalTasks.value));
 const related = ref<Record<string, unknown>[]>([]);
 const infoForm = reactive({
   WbsName: '',
@@ -62,17 +70,18 @@ const taskForm = reactive({
   Progress: '0'
 });
 const canProgress = computed(() => canEdit.value || !!editingTask.value && Array.isArray(editingTask.value.AssigneeIds) && editingTask.value.AssigneeIds.includes(loginUserId.value));
+const canSave = computed(() => canEdit.value || tasks.value.some(row => Array.isArray(row.AssigneeIds) && row.AssigneeIds.includes(loginUserId.value)));
 const parentOptions = computed(() => [{
   value: '',
   label: ''
-}, ...parents.value.filter(row => String(row.TaskId) !== String(editingTask.value?.TaskId)).map(row => ({
+}, ...tasks.value.filter(row => !row.ParentTaskId && String(row.TaskId) !== String(editingTask.value?.TaskId)).map(row => ({
   value: String(row.TaskId),
   label: String(row.TaskName)
 }))]);
 const range = computed(() => buildChartRange(filtered.value, mode.value));
 const parentIds = computed(() => new Set(filtered.value.filter(row => row.ParentTaskId).map(row => String(row.ParentTaskId))));
 const folderColumns: TableColumn[] = [
-  { key: 'Detail', label: '詳細', width: 180 },
+  { key: 'Detail', label: '詳細', width: 110, minWidth: 110 },
   { key: 'WbsName', label: 'WBS名', sortable: true, filterable: true },
   { key: 'StartDate', label: '開始日', sortable: true },
   { key: 'EndDate', label: '終了日', sortable: true },
@@ -151,13 +160,15 @@ async function read(id: unknown = null, restore = false) {
   loginUserId.value = String(data.LoginUserId || '');
   folders.value = data.WbsList as WorkSettingRow[];
   selected.value = data.SelectedWbs as WorkSettingRow | null;
+  setInfoForm(selected.value);
   if (selected.value) remembered.value[memoryKey] = String(selected.value.WbsId);else delete remembered.value[memoryKey];
   tasks.value = (data.TaskList as WorkSettingRow[]).map(row => ({
     ...row,
     StatusLabel: Number(row.Progress) >= 100 ? '完了' : row.IsDelayed ? '遅延' : Number(row.Progress) > 0 ? '進行中' : '未着手'
   }));
   assignees.value = data.AssigneeList as WorkSettingRow[];
-  parents.value = data.ParentList as WorkSettingRow[];
+  taskSnapshot.value = tasks.value.map(row => ({ TaskId: row.TaskId, UpdateDate: row.UpdateDate }));
+  originalTasks.value = JSON.stringify(tasks.value);
 }
 
 async function load(id: unknown = null, restore = false) {
@@ -184,8 +195,8 @@ async function persist(endpoint: string, payload: Record<string, unknown>, opera
       await readWorkAccess(props.request, work.value?.WorkId);
       if (disposed) return;
       const saved = requireSuccess(await props.request<Record<string, unknown>>(endpoint, 'POST', payload), messageFormat('ERROR', 'E_0003', operation));
+      await read(endpoint === '/SaveWbs.php' ? saved.WbsId ?? id : id);
       completed = true;
-      await read(endpoint === '/SaveWbsInfo.php' ? saved.WbsId ?? id : id);
     });
     if (completed && !disposed) await props.dialogs.info(messageFormat('INFO', 'I_0011', operation), messageFormat('INFO', 'I_0001', operation));
   } catch (error) {
@@ -196,50 +207,63 @@ async function persist(endpoint: string, payload: Record<string, unknown>, opera
   return completed;
 }
 
-function openInfo(row: WorkSettingRow | null = null) {
-  if (!canEdit.value || busy.value) return;
-  editingInfo.value = row ? {
-    ...row
-  } : null;
+function setInfoForm(row: WorkSettingRow | null) {
   Object.assign(infoForm, {
     WbsName: String(row?.WbsName || ''),
     Description: String(row?.Description || ''),
     StartDate: formatSettingDate(String(row?.StartDate || '')),
     EndDate: formatSettingDate(String(row?.EndDate || ''))
   });
-  fields.setValues(infoForm);
+  infoFields.setValues(infoForm);
   errors.value = {};
-  revision.value++;
-  infoOpen.value = true;
+  infoRevision.value++;
 }
 
-function validatePeriod(start: string, end: string) {
+function openInfo() {
+  if (!canEdit.value || busy.value) return;
+  selected.value = { WbsId: null, UpdateDate: '' };
+  setInfoForm(null);
+  tasks.value = [];
+  taskSnapshot.value = [];
+  originalTasks.value = '[]';
+  collapsed.value = [];
+}
+
+function validatePeriod(start: string, end: string, target = errors.value) {
   for (const [key, value, label] of [['StartDate', start, '開始予定日'], ['EndDate', end, '終了予定日']]) {
-    if (!value) errors.value[key!] = messageFormat('ERROR', 'E_0001', label!);else if (value < '1950-01-01' || value > '2100-12-31') errors.value[key!] = messageFormat('ERROR', 'E_0061', label!);
+    if (!value) target[key!] = messageFormat('ERROR', 'E_0001', label!);else if (value < '1950-01-01' || value > '2100-12-31') target[key!] = messageFormat('ERROR', 'E_0061', label!);
   }
-  if (start && end && start > end) errors.value.EndDate = messageFormat('ERROR', 'E_0062');
+  if (start && end && start > end) target.EndDate = messageFormat('ERROR', 'E_0062');
 }
 
 async function saveInfo() {
-  if (!canEdit.value || busy.value) return;
-  const values = fields.getValues(infoForm);
+  if (!selected.value || !canSave.value || busy.value) return;
+  const values = infoFields.getValues(infoForm);
   errors.value = {};
   const start = wbsDateText(values.StartDate);
   const end = wbsDateText(values.EndDate);
-  if (!values.WbsName.trim()) errors.value.WbsName = messageFormat('ERROR', 'E_0001', 'WBS名');
-  if (values.WbsName.length > 30) errors.value.WbsName = messageFormat('ERROR', 'E_0002', 'WBS名', 30);
-  validatePeriod(start, end);
+  if (canEdit.value) {
+    if (!values.WbsName.trim()) errors.value.WbsName = messageFormat('ERROR', 'E_0001', 'WBS名');
+    if (values.WbsName.length > 30) errors.value.WbsName = messageFormat('ERROR', 'E_0002', 'WBS名', 30);
+    validatePeriod(start, end);
+    if (tasks.value.some(row => String(row.StartDate) < start || String(row.EndDate) > end)) errors.value.EndDate = messageFormat('ERROR', 'E_0065');
+  }
   if (Object.keys(errors.value).length) {
-    fields.focus(Object.keys(errors.value)[0]!);
+    infoFields.focus(Object.keys(errors.value)[0]!);
     return;
   }
-  if (await persist('/SaveWbsInfo.php', {
-    ...values,
-    WbsId: editingInfo.value?.WbsId ?? null,
-    UpdateDate: editingInfo.value?.UpdateDate ?? null,
-    StartDate: start,
-    EndDate: end
-  }, '保存', null)) infoOpen.value = false;
+  const originals = JSON.parse(originalTasks.value) as WorkSettingRow[];
+  await persist('/SaveWbs.php', {
+    Mode: canEdit.value ? 'bundle' : 'progress',
+    ...(canEdit.value ? { ...values, StartDate: start, EndDate: end } : {}),
+    WbsId: selected.value?.WbsId ?? null,
+    UpdateDate: selected.value?.UpdateDate ?? null,
+    Tasks: canEdit.value ? tasks.value : tasks.value.filter(row => {
+      const original = originals.find(item => String(item.TaskId) === String(row.TaskId));
+      return Number(original?.Progress) !== Number(row.Progress);
+    }).map(row => ({ TaskId: row.TaskId, Progress: row.Progress, UpdateDate: row.UpdateDate })),
+    TasksSnapshot: taskSnapshot.value
+  }, '保存', selected.value?.WbsId ?? null);
 }
 
 function openTask(row: WorkSettingRow | null = null) {
@@ -251,47 +275,51 @@ function openTask(row: WorkSettingRow | null = null) {
     TaskName: String(row?.TaskName || ''),
     ParentTaskId: String(row?.ParentTaskId || ''),
     Description: String(row?.Description || ''),
-    StartDate: formatSettingDate(String(row?.StartDate || selected.value.StartDate || '')),
-    EndDate: formatSettingDate(String(row?.EndDate || selected.value.EndDate || '')),
+    StartDate: formatSettingDate(String(row?.StartDate || infoFields.getValue('StartDate', infoForm.StartDate))),
+    EndDate: formatSettingDate(String(row?.EndDate || infoFields.getValue('EndDate', infoForm.EndDate))),
     Progress: String(row?.Progress || '0')
   });
   related.value = Array.isArray(row?.AssigneeIds) ? row.AssigneeIds.map(UserId => ({
     UserId
   })) : [];
   fields.setValues(taskForm);
-  errors.value = {};
+  taskErrors.value = {};
   revision.value++;
   taskOpen.value = true;
 }
 
 function changeParent() {
   const id = fields.getValue('ParentTaskId', '');
-  const row = tasks.value.find(row => String(row.TaskId) === id) || selected.value;
-  if (row) fields.setValues({
-    StartDate: formatSettingDate(String(row.StartDate || '')),
-    EndDate: formatSettingDate(String(row.EndDate || ''))
+  const row = tasks.value.find(row => String(row.TaskId) === id);
+  fields.setValues({
+    StartDate: formatSettingDate(String(row?.StartDate || infoFields.getValue('StartDate', infoForm.StartDate))),
+    EndDate: formatSettingDate(String(row?.EndDate || infoFields.getValue('EndDate', infoForm.EndDate)))
   }, 'draft');
 }
 
 async function saveTask() {
   if (!canProgress.value || !selected.value || busy.value) return;
   const values = fields.getValues(taskForm);
-  errors.value = {};
+  taskErrors.value = {};
   const progress = Number(values.Progress);
   const ids = fields.getValue('AssigneeIds', related.value).map(row => String(row.UserId));
   const start = wbsDateText(values.StartDate);
   const end = wbsDateText(values.EndDate);
-  if (!Number.isInteger(progress) || progress < 0 || progress > 100) errors.value.Progress = messageFormat('ERROR', 'E_0063');
+  if (values.Progress.trim() === '' || !Number.isInteger(progress) || progress < 0 || progress > 100) taskErrors.value.Progress = messageFormat('ERROR', 'E_0063');
   if (canEdit.value) {
-    if (!values.TaskName.trim()) errors.value.TaskName = messageFormat('ERROR', 'E_0001', 'タスク名');
-    if (values.TaskName.length > 20) errors.value.TaskName = messageFormat('ERROR', 'E_0002', 'タスク名', 20);
-    if (!ids.length) errors.value.AssigneeIds = messageFormat('ERROR', 'E_0064');
-    validatePeriod(start, end);
+    if (!values.TaskName.trim()) taskErrors.value.TaskName = messageFormat('ERROR', 'E_0001', 'タスク名');
+    if (values.TaskName.length > 20) taskErrors.value.TaskName = messageFormat('ERROR', 'E_0002', 'タスク名', 20);
+    if (!ids.length) taskErrors.value.AssigneeIds = messageFormat('ERROR', 'E_0064');
+    validatePeriod(start, end, taskErrors.value);
     const parent = tasks.value.find(row => String(row.TaskId) === values.ParentTaskId);
-    for (const bound of [selected.value, parent]) if (bound && (start < String(bound.StartDate) || end > String(bound.EndDate))) errors.value.EndDate = messageFormat('ERROR', 'E_0065');
+    const bounds = infoFields.getValues(infoForm);
+    for (const bound of [bounds, parent]) if (bound && (start < wbsDateText(String(bound.StartDate)) || end > wbsDateText(String(bound.EndDate)))) taskErrors.value.EndDate = messageFormat('ERROR', 'E_0065');
+    for (const child of tasks.value.filter(row => !!editingTask.value && String(row.ParentTaskId) === String(editingTask.value.TaskId))) {
+      if (String(child.StartDate) < start || String(child.EndDate) > end || values.ParentTaskId) taskErrors.value.EndDate = messageFormat('ERROR', 'E_0065');
+    }
   }
-  if (Object.keys(errors.value).length) {
-    fields.focus(Object.keys(errors.value)[0]!);
+  if (Object.keys(taskErrors.value).length) {
+    fields.focus(Object.keys(taskErrors.value)[0]!);
     return;
   }
   const payload: Record<string, unknown> = {
@@ -306,25 +334,40 @@ async function saveTask() {
     EndDate: end,
     AssigneeIds: ids
   });
-  if (await persist('/SaveWbsTask.php', payload, '保存', selected.value.WbsId)) taskOpen.value = false;
+  const now = new Date();
+  const today = wbsDateText(now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate());
+  const task = {
+    ...editingTask.value,
+    ...payload,
+    TaskId: editingTask.value?.TaskId ?? 'draft:' + ++taskSequence,
+    UpdateDate: editingTask.value?.UpdateDate ?? '',
+    IsDelayed: progress < 100 && end < today,
+    StatusLabel: progress >= 100 ? '完了' : end < today ? '遅延' : progress > 0 ? '進行中' : '未着手'
+  };
+  const index = tasks.value.findIndex(row => String(row.TaskId) === String(task.TaskId));
+  if (index < 0) tasks.value.push(task);
+  else tasks.value.splice(index, 1, task);
+  const draft = tasks.value;
+  tasks.value = draft.filter(row => !row.ParentTaskId).flatMap(parent => [
+    parent, ...draft.filter(row => String(row.ParentTaskId) === String(parent.TaskId))
+  ]);
+  taskOpen.value = false;
 }
 
 async function removeInfo() {
-  const row = editingInfo.value;
+  const row = selected.value;
   if (!row || !canEdit.value || busy.value || !(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0024', row.TaskCount || 0)))) return;
   if (await persist('/DeleteWbsInfo.php', {
     WbsId: row.WbsId,
     UpdateDate: row.UpdateDate
-  }, '削除', null)) infoOpen.value = false;
+  }, '削除', null)) return;
 }
 
 async function removeTask() {
   const row = editingTask.value;
   if (!row || !selected.value || !canEdit.value || busy.value || !(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0025')))) return;
-  if (await persist('/DeleteWbsTask.php', {
-    TaskId: row.TaskId,
-    UpdateDate: row.UpdateDate
-  }, '削除', selected.value.WbsId)) taskOpen.value = false;
+  tasks.value = tasks.value.filter(task => String(task.TaskId) !== String(row.TaskId) && String(task.ParentTaskId) !== String(row.TaskId));
+  taskOpen.value = false;
 }
 
 async function output() {
@@ -450,13 +493,12 @@ onMounted(() => load(null, true));
 <template>
   <div>
     <WorkContentHeader
-      :title="selected ? String(selected.WbsName) : 'WBS'"
-      :help-message="selected ? messageFormat('INFO','I_0082') : undefined"
+      title="WBS"
       icon="fa-tasks"
       :work-title="work?.WorkTitle"
       :role="work ? role : undefined"
     />
-    <template v-if="!selected">
+    <div>
       <div
         v-if="canEdit"
         class="ButtonGroup"
@@ -473,49 +515,196 @@ onMounted(() => load(null, true));
           WBS作成
         </ButtonComponent>
       </div>
-      <TableComponent :rows="folders" row-key="WbsId" :columns="folderColumns" row-clickable @row-click="load($event.WbsId)">
+      <TableComponent :rows="folders" row-key="WbsId" :columns="folderColumns">
         <template #cell-Detail="{ row }">
-          <ButtonComponent variant="PrimaryButton ButtonSmall" @click.stop="load(row.WbsId)">詳細</ButtonComponent>
-          <ButtonComponent v-if="canEdit" variant="SecondaryButton ButtonSmall" @click.stop="openInfo(row)">編集</ButtonComponent>
+          <ButtonComponent variant="PrimaryButton ButtonSmall" @click="load(row.WbsId)">詳細</ButtonComponent>
         </template>
       </TableComponent>
-    </template>
-    <template v-else>
-      <div class="ButtonGroup WbsToolbar">
-        <ButtonComponent
-          type="button"
-          variant="SecondaryButton"
-          @click="load()"
-        >
-          <i
-            class="fas fa-arrow-left"
-            aria-hidden="true"
-          />
-          戻る
-        </ButtonComponent>
-        <SelectBoxComponent
-          :ref="el => fields.register('ViewMode',el,mode)"
-          inline
-          hide-list-button
-          class="WbsChartViewModeSelect"
-          :options="[{value:'Day',label:'日'},{value:'Week',label:'週'},{value:'Month',label:'月'}]"
-          @value-change="changeMode"
+    </div>
+    <BaseDialog
+      v-if="selected"
+      v-model="opened"
+      guard-changes
+      :dirty="dirtyTasks"
+      :title="selected.WbsId ? 'WBS（' + (canEdit ? '編集' : '詳細') + '）' : 'WBS（新規登録）'"
+      title-icon="fas fa-tasks"
+      size="DialogLarge WbsDialog"
+    >
+      <section :key="infoRevision" class="FormSection" aria-label="WBS基本情報">
+        <h3 class="FormSectionTitle">基本情報</h3>
+        <TextFieldComponent
+          :ref="el => infoFields.register('WbsName',el,infoForm.WbsName)"
+          label="WBS名"
+          required
+          :readonly="!canEdit"
+          :maxlength="30"
+          :error="errors.WbsName"
         />
-        <ButtonComponent
-          v-if="canEdit"
-          type="button"
-          variant="SaveButton"
-          @click="openTask()"
-        >
-          <i
-            class="fas fa-plus"
-            aria-hidden="true"
+        <TextFieldComponent
+          :ref="el => infoFields.register('Description',el,infoForm.Description)"
+          label="内容"
+          :readonly="!canEdit"
+          text-area-flg
+        />
+        <div class="FormGrid">
+          <TextFieldComponent
+            :ref="el => infoFields.register('StartDate',el,infoForm.StartDate)"
+            label="開始予定日"
+            input-readonly
+            :date-picker-flg="canEdit"
+            :readonly="!canEdit"
+            date-mode="date"
+            required
+            :error="errors.StartDate"
           />
-          タスク追加
-        </ButtonComponent>
+          <TextFieldComponent
+            :ref="el => infoFields.register('EndDate',el,infoForm.EndDate)"
+            label="終了予定日"
+            input-readonly
+            :date-picker-flg="canEdit"
+            :readonly="!canEdit"
+            date-mode="date"
+            required
+            :error="errors.EndDate"
+          />
+        </div>
+      </section>
+      <section class="FormSection" aria-label="WBSタスク一覧">
+        <h3 class="FormSectionTitle">タスク一覧</h3>
+        <div class="ButtonGroup WbsToolbar">
+          <SelectBoxComponent
+            :ref="el => fields.register('ViewMode',el,mode)"
+            inline
+            hide-list-button
+            class="WbsChartViewModeSelect"
+            :options="[{value:'Day',label:'日'},{value:'Week',label:'週'},{value:'Month',label:'月'}]"
+            @value-change="changeMode"
+          />
+          <ButtonComponent
+            v-if="canEdit"
+            type="button"
+            variant="SaveButton"
+            @click="openTask()"
+          >
+            <i
+              class="fas fa-plus"
+              aria-hidden="true"
+            />
+            タスク追加
+          </ButtonComponent>
+        </div>
+        <TableComponent
+          :rows="tasks"
+          :columns="columns"
+          row-key="TaskId"
+          :page-size="Math.max(tasks.length,1)"
+          :show-footer="false"
+          table-class="WbsTaskTable"
+          container-class="WbsTaskTableArea"
+          :sticky-columns="4"
+          :row-visible="rowVisible"
+          row-clickable
+          @row-click="row => openTask(row as WorkSettingRow)"
+          @result-change="setFiltered"
+        >
+          <template #header-Chart>
+            <div
+              v-if="range"
+              class="WbsChartScale"
+              :style="{width:range.ChartWidth+'px'}"
+            >
+              <div class="WbsChartScaleUpper">
+                <div
+                  v-for="segment in range.Periods"
+                  :key="segment.Offset"
+                  class="WbsChartScaleLabel"
+                  :style="{left:segment.Offset+'px',width:segment.Width+'px'}"
+                >{{ segment.Label }}</div>
+              </div>
+              <div class="WbsChartScaleLower">
+                <div
+                  v-for="tick in range.Ticks"
+                  :key="tick.Offset"
+                  class="WbsChartScaleLabel"
+                  :style="{left:tick.Offset+'px',width:tick.Width+'px'}"
+                >{{ tick.Label }}</div>
+              </div>
+            </div>
+          </template>
+          <template #cell-TaskName="{row}">
+            <ButtonComponent
+              v-if="parentIds.has(String(row.TaskId))"
+              unstyled
+              type="button"
+              class="WbsTaskToggle"
+              :aria-expanded="!collapsed.includes(String(row.TaskId))"
+              @click.stop="toggle(row)"
+            >
+              <i
+                :class="collapsed.includes(String(row.TaskId)) ? 'fas fa-chevron-right' : 'fas fa-chevron-down'"
+                aria-hidden="true"
+              />
+            </ButtonComponent>
+            {{ (row.ParentTaskId ? '└ ' : '') + row.TaskName }}
+          </template>
+          <template #cell-Progress="{row}">
+            {{ row.Progress || 0 }}
+            %
+          </template>
+          <template #cell-Chart="{row}">
+            <div
+              v-if="range"
+              class="WbsChartTrack"
+              :style="{width:range.ChartWidth+'px'}"
+            >
+              <div class="WbsChartGrid">
+                <div
+                  v-for="tick in range.Ticks"
+                  :key="tick.Offset"
+                  class="WbsChartGridUnit"
+                  :class="{Weekend:tick.IsWeekend,Holiday:!!tick.HolidayName,Today:tick.IsToday}"
+                  :style="{width:tick.Width+'px'}"
+                  :title="tick.HolidayName"
+                />
+              </div>
+              <div
+                class="WbsChartTodayLine"
+                :style="{left:range.TodayOffset+'px'}"
+              />
+              <template
+                v-for="bar in [taskBar(row,range)]"
+                :key="String(row.TaskId)"
+              >
+                <template v-if="bar">
+                  <div
+                    class="WbsChartBar"
+                    :class="{WbsChartBarDone:Number(row.Progress)>=100,WbsChartBarDelayed:Number(row.Progress)<100 && row.IsDelayed}"
+                    :style="{left:bar.left+'px',width:bar.width+'px'}"
+                  >
+                    <div
+                      class="WbsChartBarProgress"
+                      :style="{width:Math.min(Math.max(Number(row.Progress)||0,0),100)+'%'}"
+                    />
+                    <div class="WbsChartBarLabel">{{ (row.ParentTaskId ? '└ ' : '') + row.TaskName }}</div>
+                  </div>
+                  <div
+                    v-if="bar.overdueWidth"
+                    class="WbsChartOverdue"
+                    :style="{left:bar.overdueLeft+'px',width:bar.overdueWidth+'px'}"
+                    :title="messageFormat('INFO','I_0078',bar.overdueDays)"
+                  />
+                </template>
+              </template>
+            </div>
+          </template>
+        </TableComponent>
+      </section>
+      <template #actions>
+        <ButtonComponent variant="CloseButton" @click="load()">閉じる</ButtonComponent>
         <ButtonComponent
           type="button"
           variant="SaveButton"
+          :disabled="!selected.WbsId"
           @click="output"
         >
           <i
@@ -524,171 +713,8 @@ onMounted(() => load(null, true));
           />
           出力
         </ButtonComponent>
-      </div>
-      <TableComponent
-        :rows="tasks"
-        :columns="columns"
-        row-key="TaskId"
-        :page-size="Math.max(tasks.length,1)"
-        :show-footer="false"
-        table-class="WbsTaskTable"
-        container-class="WbsTaskTableArea"
-        :sticky-columns="4"
-        :row-visible="rowVisible"
-        row-clickable
-        @row-click="row => openTask(row as WorkSettingRow)"
-        @result-change="setFiltered"
-      >
-        <template #header-Chart>
-          <div
-            v-if="range"
-            class="WbsChartScale"
-            :style="{width:range.ChartWidth+'px'}"
-          >
-            <div class="WbsChartScaleUpper">
-              <div
-                v-for="segment in range.Periods"
-                :key="segment.Offset"
-                class="WbsChartScaleLabel"
-                :style="{left:segment.Offset+'px',width:segment.Width+'px'}"
-              >{{ segment.Label }}</div>
-            </div>
-            <div class="WbsChartScaleLower">
-              <div
-                v-for="tick in range.Ticks"
-                :key="tick.Offset"
-                class="WbsChartScaleLabel"
-                :style="{left:tick.Offset+'px',width:tick.Width+'px'}"
-              >{{ tick.Label }}</div>
-            </div>
-          </div>
-        </template>
-        <template #cell-TaskName="{row}">
-          <ButtonComponent
-            v-if="parentIds.has(String(row.TaskId))"
-            unstyled
-            type="button"
-            class="WbsTaskToggle"
-            :aria-expanded="!collapsed.includes(String(row.TaskId))"
-            @click.stop="toggle(row)"
-          >
-            <i
-              :class="collapsed.includes(String(row.TaskId)) ? 'fas fa-chevron-right' : 'fas fa-chevron-down'"
-              aria-hidden="true"
-            />
-          </ButtonComponent>
-          {{ (row.ParentTaskId ? '└ ' : '') + row.TaskName }}
-        </template>
-        <template #cell-Progress="{row}">
-          {{ row.Progress || 0 }}
-          %
-        </template>
-        <template #cell-Chart="{row}">
-          <div
-            v-if="range"
-            class="WbsChartTrack"
-            :style="{width:range.ChartWidth+'px'}"
-          >
-            <div class="WbsChartGrid">
-              <div
-                v-for="tick in range.Ticks"
-                :key="tick.Offset"
-                class="WbsChartGridUnit"
-                :class="{Weekend:tick.IsWeekend,Holiday:!!tick.HolidayName,Today:tick.IsToday}"
-                :style="{width:tick.Width+'px'}"
-                :title="tick.HolidayName"
-              />
-            </div>
-            <div
-              class="WbsChartTodayLine"
-              :style="{left:range.TodayOffset+'px'}"
-            />
-            <template
-              v-for="bar in [taskBar(row,range)]"
-              :key="String(row.TaskId)"
-            >
-              <template v-if="bar">
-                <div
-                  class="WbsChartBar"
-                  :class="{WbsChartBarDone:Number(row.Progress)>=100,WbsChartBarDelayed:Number(row.Progress)<100 && row.IsDelayed}"
-                  :style="{left:bar.left+'px',width:bar.width+'px'}"
-                >
-                  <div
-                    class="WbsChartBarProgress"
-                    :style="{width:Math.min(Math.max(Number(row.Progress)||0,0),100)+'%'}"
-                  />
-                  <div class="WbsChartBarLabel">{{ (row.ParentTaskId ? '└ ' : '') + row.TaskName }}</div>
-                </div>
-                <div
-                  v-if="bar.overdueWidth"
-                  class="WbsChartOverdue"
-                  :style="{left:bar.overdueLeft+'px',width:bar.overdueWidth+'px'}"
-                  :title="messageFormat('INFO','I_0078',bar.overdueDays)"
-                />
-              </template>
-            </template>
-          </div>
-        </template>
-      </TableComponent>
-    </template>
-    <BaseDialog guard-changes
-      v-model="infoOpen"
-      :title="editingInfo ? 'WBS編集' : 'WBS登録'"
-      title-icon="fas fa-tasks"
-      size="DialogMedium"
-    >
-      <section
-        :key="revision"
-        class="FormSection"
-      >
-        <TextFieldComponent
-          :ref="el => fields.register('WbsName',el,infoForm.WbsName)"
-          label="WBS名"
-          required
-          :maxlength="30"
-          :error="errors.WbsName"
-        />
-        <TextFieldComponent
-          :ref="el => fields.register('Description',el,infoForm.Description)"
-          label="内容"
-          text-area-flg
-        />
-        <TextFieldComponent
-          :ref="el => fields.register('StartDate',el,infoForm.StartDate)"
-          label="開始予定日"
-          input-readonly
-          date-picker-flg
-          date-mode="date"
-          required
-          :error="errors.StartDate"
-        />
-        <TextFieldComponent
-          :ref="el => fields.register('EndDate',el,infoForm.EndDate)"
-          label="終了予定日"
-          input-readonly
-          date-picker-flg
-          date-mode="date"
-          required
-          :error="errors.EndDate"
-        />
-      </section>
-      <template #actions>
-        <ButtonComponent
-          type="button"
-          variant="CloseButton"
-          @click="infoOpen = false"
-        >閉じる</ButtonComponent>
-        <ButtonComponent
-          v-if="editingInfo"
-          type="button"
-          variant="DeleteButton"
-          @click="removeInfo"
-        >削除</ButtonComponent>
-        <ButtonComponent
-          type="button"
-          variant="SaveButton"
-          @click="saveInfo"
-        >保存</ButtonComponent>
+        <ButtonComponent v-if="canEdit && selected.WbsId" variant="DeleteButton" @click="removeInfo">削除</ButtonComponent>
+        <ButtonComponent v-if="canSave" variant="SaveButton" :disabled="busy || (!canEdit && !dirtyTasks)" @click="saveInfo">保存</ButtonComponent>
       </template>
     </BaseDialog>
     <BaseDialog guard-changes
@@ -708,7 +734,7 @@ onMounted(() => load(null, true));
             :readonly="!canEdit"
             required
             :maxlength="20"
-            :error="errors.TaskName"
+            :error="taskErrors.TaskName"
           />
           <SelectBoxComponent
             :ref="el => fields.register('ParentTaskId',el,taskForm.ParentTaskId)"
@@ -722,7 +748,7 @@ onMounted(() => load(null, true));
           :ref="el => fields.register('AssigneeIds',el,related)"
           label="担当者"
           required
-          :error="errors.AssigneeIds"
+          :error="taskErrors.AssigneeIds"
           :show-count="false"
           :allow-clear="false"
           :confirm-removal="false"
@@ -751,7 +777,7 @@ onMounted(() => load(null, true));
             :readonly="!canEdit"
             date-mode="date"
             required
-            :error="errors.StartDate"
+            :error="taskErrors.StartDate"
           />
           <TextFieldComponent
             :ref="el => fields.register('EndDate',el,taskForm.EndDate)"
@@ -761,7 +787,7 @@ onMounted(() => load(null, true));
             :readonly="!canEdit"
             date-mode="date"
             required
-            :error="errors.EndDate"
+            :error="taskErrors.EndDate"
           />
         </div>
         <TextFieldComponent
@@ -773,7 +799,7 @@ onMounted(() => load(null, true));
           step="1"
           :maxlength="3"
           :readonly="!canProgress"
-          :error="errors.Progress"
+          :error="taskErrors.Progress"
         />
         <div
           v-if="!canEdit"
@@ -803,7 +829,7 @@ onMounted(() => load(null, true));
           type="button"
           variant="SaveButton"
           @click="saveTask"
-        >保存</ButtonComponent>
+        >反映</ButtonComponent>
       </template>
     </BaseDialog>
   </div>
