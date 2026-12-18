@@ -2,6 +2,7 @@
 import RelationMasterSetting from './RelationMasterSetting.vue';
 import { lineOptions, relationCandidates } from '../../utils/relationMaster';
 import type { RelationMasterRow } from '../../types/relation';
+import { relationMermaid } from '../../utils/relationMermaid';
 import { selectionOrder } from '../../utils/selectionOrder';
 import { trackNavigation } from '../../composables/useDiscardGuard';
 import { computed, nextTick, onMounted, onBeforeUnmount, reactive, ref } from 'vue';
@@ -23,7 +24,12 @@ const props = defineProps<{
   dialogs: PageDialogs;
   isAdmin: boolean;
   hideMeta?: boolean;
+  mapId: string;
+  workId: string;
 }>();
+const emit = defineEmits<{ back: [] }>();
+const map = ref<{ RelationMapName: string; Description: string | null; UpdateDate: string }>();
+const filename = computed(() => (map.value?.RelationMapName || '相関図').replace(/[\\/:*?"<>|]/g, '_'));
 const fields = useInputFields();
 const spinner = useOperationSpinner();
 const role = ref('');
@@ -122,10 +128,6 @@ function tempId() {
   return 'new_' + ++sequence;
 }
 
-function isNew(id: string) {
-  return id.startsWith('new_');
-}
-
 function rect(row: RelationObject) {
   const size = sizes.value.get(row.ObjId);
   return {
@@ -199,15 +201,17 @@ async function load() {
   busy.value = true;
   try {
     await spinner.run(async () => {
-      const access = await readWorkAccess(props.request);
+      const access = await readWorkAccess(props.request, props.workId);
       const data = requireSuccess(await props.request<{
+        Map: { RelationMapName: string; Description: string | null; UpdateDate: string };
         ObjectList: RelationObject[];
         RelationList: RelationLine[];
         RelationMasterList: RelationMasterRow[];
         CharacterList: WorkSettingRow[];
-      }>('/GetRelationList.php'), messageFormat('ERROR', 'E_0003', '相関図の取得'));
+      }>('/GetRelationList.php?WorkId=' + encodeURIComponent(props.workId) + '&RelationMapId=' + encodeURIComponent(props.mapId)), messageFormat('ERROR', 'E_0003', '相関図の取得'));
       if (!Array.isArray(data?.ObjectList) || !Array.isArray(data.RelationMasterList) || !Array.isArray(data.RelationList) || !Array.isArray(data.CharacterList)) throw new Error(messageFormat('ERROR', 'E_0026'));
       if (disposed) return;
+      map.value = data.Map;
       work.value = access.work;
       role.value = props.isAdmin ? '管理者' : access.isCreator ? '作成者' : 'アシスタント';
       canEdit.value = props.isAdmin || access.isCreator;
@@ -230,12 +234,7 @@ async function load() {
         TargetObjId: String(row.TargetObjId),
         LineType: Number(row.LineType)
       }));
-      for (const row of objects.value) originalObjects.set(row.ObjId, {
-        ...row
-      });
-      for (const row of lines.value) originalLines.set(row.RelationId, {
-        ...row
-      });
+      remember();
     });
   } catch (error) {
     if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '相関図の取得'));
@@ -254,6 +253,27 @@ function overlap(row: RelationObject, x: number, y: number, width: number, heigh
 }
 /** マウスとタッチを同じ座標系で処理し、グループ内のキャラも相対位置を保って移動する。 */
 
+
+// 空白からのドラッグは表示範囲だけを動かす。スクロール量はズームに関係なく画面上の距離。
+const pan = ref<{ pointer: number; x: number; y: number }>();
+function startPan(event: PointerEvent) {
+  const area = canvas.value;
+  if (!area || event.button !== 0 || event.pointerType !== 'mouse' || gesture || pan.value) return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  pan.value = { pointer:event.pointerId, x:area.scrollLeft + event.clientX, y:area.scrollTop + event.clientY };
+}
+function movePan(event: PointerEvent) {
+  const area = canvas.value;
+  const start = pan.value;
+  if (!area || !start || start.pointer !== event.pointerId) return;
+  if (!(event.buttons & 1)) return endPan(event);
+  area.scrollLeft = start.x - event.clientX;
+  area.scrollTop = start.y - event.clientY;
+}
+function endPan(event: PointerEvent) {
+  if (pan.value?.pointer === event.pointerId) pan.value = undefined;
+}
 
 function begin(event: PointerEvent, row: RelationObject | null, direction = '', chara: WorkSettingRow | null = null) {
   if (!canEdit.value || busy.value || event.button !== 0 || chara && placed(chara.CharaId)) return;
@@ -488,112 +508,102 @@ function applyGroup() {
   });
   groupOpen.value = false;
 }
-/** 保存済み行の更新日時を保持したまま、削除→オブジェクト→線の順で保存する。途中失敗後も再試行可能にする。 */
-
-
-async function save() {
-  if (!canEdit.value || busy.value) return;
-  busy.value = true;
-  let completed = false;
-  try {
-    await spinner.run(async () => {
-      const access = await readWorkAccess(props.request, work.value?.WorkId);
-      if (disposed || !(props.isAdmin || access.isCreator)) return;
-      for (const [id, row] of originalLines) if (!lines.value.some(item => item.RelationId === id)) {
-        requireSuccess(await props.request('/DeleteRelation.php', 'POST', {
-          RelationId: id,
-          UpdateDate: row.UpdateDate
-        }), messageFormat('ERROR', 'E_0003', '関係線の削除'));
-        originalLines.delete(id);
-      }
-      for (const [id, row] of originalObjects) if (!objects.value.some(item => item.ObjId === id)) {
-        requireSuccess(await props.request('/DeleteRelationObject.php', 'POST', {
-          ObjId: id,
-          UpdateDate: row.UpdateDate
-        }), messageFormat('ERROR', 'E_0003', 'オブジェクトの削除'));
-        originalObjects.delete(id);
-      }
-      for (const row of objects.value) {
-        const before = originalObjects.get(row.ObjId);
-        if (before && JSON.stringify(before) === JSON.stringify(row)) continue;
-        const old = row.ObjId;
-        const result = requireSuccess(await props.request<{
-          ObjId: unknown;
-          UpdateDate: string;
-        }>('/SaveRelationObject.php', 'POST', {
-          ...row,
-          ObjId: isNew(old) ? null : old,
-          UpdateDate: before?.UpdateDate ?? null
-        }), messageFormat('ERROR', 'E_0003', 'オブジェクトの保存'));
-        row.ObjId = String(result.ObjId);
-        row.UpdateDate = result.UpdateDate;
-        originalObjects.delete(old);
-        originalObjects.set(row.ObjId, {
-          ...row
-        });
-        for (const line of lines.value) {
-          if (line.SourceObjId === old) line.SourceObjId = row.ObjId;
-          if (line.TargetObjId === old) line.TargetObjId = row.ObjId;
-        }
-      }
-      for (const row of lines.value) {
-        const before = originalLines.get(row.RelationId);
-        if (before && JSON.stringify(before) === JSON.stringify(row)) continue;
-        const old = row.RelationId;
-        const result = requireSuccess(await props.request<{
-          RelationId: unknown;
-          UpdateDate: string;
-        }>('/SaveRelation.php', 'POST', {
-          ...row,
-          RelationId: isNew(old) ? null : old,
-          UpdateDate: before?.UpdateDate ?? null
-        }), messageFormat('ERROR', 'E_0003', '関係線の保存'));
-        row.RelationId = String(result.RelationId);
-        row.UpdateDate = result.UpdateDate;
-        originalLines.delete(old);
-        originalLines.set(row.RelationId, {
-          ...row
-        });
-      }
-      requireSuccess(await props.request('/SaveRelationHistory.php', 'POST', {}), messageFormat('ERROR', 'E_0003', '相関図の履歴保存'));
-      completed = true;
-    });
-    if (completed && !disposed) await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', '相関図の保存'));
-  } catch (error) {
-    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '相関図の保存'));
-  } finally {
-    busy.value = false;
-  }
+function remember() {
+  originalObjects.clear();
+  originalLines.clear();
+  for (const row of objects.value) originalObjects.set(row.ObjId, { ...row });
+  for (const row of lines.value) originalLines.set(row.RelationId, { ...row });
 }
-trackNavigation(() => objects.value.length !== originalObjects.size || lines.value.length !== originalLines.size
-  || objects.value.some(row => JSON.stringify(originalObjects.get(row.ObjId)) !== JSON.stringify(row))
-  || lines.value.some(row => JSON.stringify(originalLines.get(row.RelationId)) !== JSON.stringify(row)));
+
+const nameError = ref('');
+const metadataChanged = ref(false);
+function checkMetadata() {
+  nameError.value = '';
+  metadataChanged.value = !!map.value && (
+    fields.getValue('RelationMapName','') !== map.value.RelationMapName ||
+    fields.getValue('Description','') !== (map.value.Description ?? '')
+  );
+}
+function dirty() {
+  if (metadataChanged.value) return true;
+  return objects.value.length !== originalObjects.size || lines.value.length !== originalLines.size
+    || objects.value.some(row => JSON.stringify(originalObjects.get(row.ObjId)) !== JSON.stringify(row))
+    || lines.value.some(row => JSON.stringify(originalLines.get(row.RelationId)) !== JSON.stringify(row));
+}
+trackNavigation(dirty);
+async function back() {
+  if (busy.value || (dirty() && !await props.dialogs.confirm(messageFormat('CONFIRM','C_0027')))) return;
+  if (!disposed) emit('back');
+}
+
+async function deleteMap() {
+  if (!canEdit.value || busy.value || !map.value) return;
+  const { RelationMapName, UpdateDate } = map.value;
+  const warning = dirty() ? '未保存の変更も破棄されます。' : '';
+  if (!await props.dialogs.confirm('「' + RelationMapName + '」と図内の配置・関係線を削除しますか？' + warning) || disposed) return;
+  busy.value = true;
+  try {
+    await spinner.run(async () => requireSuccess(await props.request('/RelationMap.php','POST',{
+      Operation:'delete', WorkId:props.workId, RelationMapId:props.mapId, UpdateDate
+    }), '相関図の削除に失敗しました'));
+    if (!disposed) emit('back');
+  } catch (error) {
+    if (!disposed) await reportBackendError(props.dialogs,error,'相関図の削除に失敗しました');
+  } finally { busy.value = false; }
+}
+
+type Versions = Record<string, { Id: string; UpdateDate: string }>;
+async function save() {
+  if (!canEdit.value || busy.value || !map.value || !dirty()) return;
+  const RelationMapName = fields.getValue('RelationMapName','').trim();
+  const Description = fields.getValue('Description','');
+  if (!RelationMapName || RelationMapName.length > 50) {
+    nameError.value = '相関図名は1～50文字で入力してください。';
+    fields.focus('RelationMapName');
+    return;
+  }
+  const UpdateDate = map.value.UpdateDate;
+  busy.value = true;
+  try {
+    const result = await spinner.run(async () => requireSuccess(await props.request<{
+      ObjectList: Versions; RelationList: Versions; UpdateDate: string;
+    }>('/RelationMap.php','POST',{
+      Operation:'diagram', WorkId:props.workId, RelationMapId:props.mapId, UpdateDate, RelationMapName, Description,
+      ObjectList:objects.value, RelationList:lines.value
+    }), '相関図の保存に失敗しました'));
+    if (disposed) return;
+    for (const line of lines.value) {
+      const version = result.RelationList[line.RelationId]!;
+      line.RelationId = version.Id;
+      line.UpdateDate = version.UpdateDate;
+      line.SourceObjId = result.ObjectList[line.SourceObjId]!.Id;
+      line.TargetObjId = result.ObjectList[line.TargetObjId]!.Id;
+    }
+    if (startObject.value) startObject.value = result.ObjectList[startObject.value]?.Id ?? null;
+    for (const row of objects.value) {
+      const version = result.ObjectList[row.ObjId]!;
+      row.ObjId = version.Id;
+      row.UpdateDate = version.UpdateDate;
+    }
+    map.value = { RelationMapName, Description, UpdateDate:result.UpdateDate };
+    fields.setValues({ RelationMapName, Description });
+    metadataChanged.value = false;
+    remember();
+    await props.dialogs.info(messageFormat('INFO','I_0011','保存'),messageFormat('INFO','I_0001','相関図の保存'));
+  } catch (error) {
+    if (!disposed) await reportBackendError(props.dialogs,error,'相関図の保存に失敗しました');
+  } finally { busy.value = false; }
+}
 
 const exportOpen = ref(false);
 function exportDiagram() {
   const format = fields.getValue<string>('format', 'png');
   exportOpen.value = false;
   if (format === 'png') return capture();
-  // ユーザー入力をノードIDやMermaid構文として解釈させない。
-  const escape = (value: string) => value.replace(/[&"#|<>{}\[\]\`]/g, ch => '#' + ch.charCodeAt(0) + ';').replace(/\s+/g, ' ');
-  const ids = new Map<string, string>();
-  const source = ['flowchart LR'];
-  objects.value.forEach((row, index) => {
-    const id = 'node' + index;
-    ids.set(row.ObjId, id);
-    const name = row.ObjType === 1 ? character(row)?.CharaName : row.Label;
-    source.push('  ' + id + '["' + escape(String(name || row.Label || id)) + '"]');
-  });
-  for (const line of lines.value) {
-    const from = ids.get(line.SourceObjId);
-    const to = ids.get(line.TargetObjId);
-    if (!from || !to) continue;
-    const label = line.RelationType ? '|"' + escape(line.RelationType) + '"|' : '';
-    source.push('  ' + from + (line.LineType === 1 ? ' -->' : ' ---') + label + ' ' + to);
-  }
+  const source = relationMermaid(objects.value, lines.value, rect, row => String(character(row)?.CharaName || row.Label || ''));
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([source.join('\n')], { type: 'text/plain;charset=utf-8' }));
-  link.download = '相関図.mmd';
+  link.href = URL.createObjectURL(new Blob([source], { type: 'text/plain;charset=utf-8' }));
+  link.download = filename.value + '.mmd';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -702,7 +712,7 @@ async function capture() {
           fill: '#222'
         }, String(chara?.CharaName || row.Label));
       }
-      await downloadSvgPng(output, width, height, '相関図.png');
+      await downloadSvgPng(output, width, height, filename.value + '.png');
     });
   } catch (error) {
     if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0003', '画像の保存'));
@@ -715,18 +725,20 @@ onMounted(load);
 <template>
   <div>
     <WorkContentHeader
-      title="相関図作成"
+      :title="map?.RelationMapName || '相関図作成'"
       icon="fa-project-diagram"
       :work-title="work?.WorkTitle"
       :role="work ? role : undefined"
     />
     <div
-      v-if="canEdit"
       class="ButtonGroup MarginBottom20 RelationToolbar"
     >
+      <ButtonComponent variant="SecondaryButton" :disabled="busy" @click="back">戻る</ButtonComponent>
       <ButtonComponent
+        v-if="canEdit"
         type="button"
         variant="PrimaryButton"
+        :disabled="busy || !dirty()"
         @click="save"
       >
         <i
@@ -738,6 +750,7 @@ onMounted(load);
       <ButtonComponent
         type="button"
         variant="SuccessButton"
+        v-if="canEdit"
         @click="exportOpen = true"
       >
         <i
@@ -749,6 +762,7 @@ onMounted(load);
       <ButtonComponent
         type="button"
         variant="SecondaryButton"
+        v-if="canEdit"
         @click="openGroup()"
       >
         <i
@@ -757,7 +771,14 @@ onMounted(load);
         />
         グループ
       </ButtonComponent>
-      <ButtonComponent variant="SecondaryButton" :disabled="busy" @click="masterOpen = true">関係マスタ</ButtonComponent>
+      <ButtonComponent v-if="canEdit" variant="SecondaryButton" :disabled="busy" @click="masterOpen = true">関係マスタ</ButtonComponent>
+      <ButtonComponent v-if="canEdit" variant="DeleteButton" :disabled="busy || !map" @click="deleteMap">削除</ButtonComponent>
+    </div>
+    <div v-if="map" class="MarginBottom20" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px">
+      <TextFieldComponent :ref="el => fields.register('RelationMapName', el, map?.RelationMapName || '')"
+        label="相関図名" required :maxlength="50" :readonly="busy || !canEdit" :error="nameError" @value-change="checkMetadata" />
+      <TextFieldComponent text-area-flg input-readonly :ref="el => fields.register('Description', el, map?.Description || '')"
+        label="説明" :disabled="busy" :readonly="!canEdit" @value-change="checkMetadata" />
     </div>
     <div class="RelationContainer">
       <div class="RelationSidebar">
@@ -845,6 +866,12 @@ onMounted(load);
         >
           <div
             class="RelationCanvasContent"
+            :class="{ IsPanning: pan }"
+            @pointerdown.self="startPan"
+            @pointermove="movePan"
+            @pointerup="endPan"
+            @pointercancel="endPan"
+            @lostpointercapture="endPan"
             :style="{width:extent.width+'px',height:extent.height+'px',transform:'scale('+zoom+')',transformOrigin:'top left'}"
           >
             <div

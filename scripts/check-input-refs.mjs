@@ -4,7 +4,7 @@ import { modules } from './test-support.mjs';
 const names = ['TextFieldComponent','SelectBoxComponent','TextAreaComponent','ButtonComponent','CheckBoxComponent','RadioButtonComponent','ToogleComponent','FieldFrame','EntryTableEditor','ImageListEditor','RelatedItemsEditor','WorkCreateDialog','ExportSettingsDialog','DialogSectionNavigation','TableComponent'];
 const entries = Object.fromEntries(names.map(name=>[name,'app/components/'+name+'.vue']));
 Object.assign(entries, { AffiliationEditor:'app/components/work/character/AffiliationEditor.vue', CommonInfo:'app/components/work/CommonInfo.vue', StoryCreation:'app/components/work/StoryCreation.vue', PlotCreation:'app/components/work/PlotCreation.vue', ExchangeSetting:'app/components/work/ExchangeSetting.vue', MoveSetting:'app/components/work/MoveSetting.vue',SerifSetting:'app/components/work/SerifSetting.vue', CharacterList:'app/components/work/character/CharacterList.vue', TimelineSetting:'app/components/work/TimelineSetting.vue', Wbs:'app/components/work/Wbs.vue', KeywordSearch:'app/components/work/KeywordSearch.vue', WorkPage:'app/pages/work/index.vue' });
-Object.assign(entries, Object.fromEntries(['RelationDiagram', 'RelationMasterSetting', 'DisplayOrderSetting', 'BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
+Object.assign(entries, Object.fromEntries(['RelationMapList','RelationDiagram', 'RelationMasterSetting', 'DisplayOrderSetting', 'BiographyList', 'PowerSetting', 'CalendarSetting', 'RaceSetting', 'ClassSetting', 'OrganizationSetting', 'TeamSetting', 'StageSetting', 'BuildSetting', 'WeaponSetting', 'ItemSetting', 'ClueSetting', 'WorkMemoSetting', 'TermSetting', 'ReviewSetting', 'TagSetting', 'ChapterSetting'].map(name=>[name,'app/components/work/'+name+'.vue'])));
 const {guards:dialogGuards,...testedComponents}=await modules({...entries,guards:'app/composables/useDiscardGuard.ts'},{stubLayout:true});
 const components = {...testedComponents, ...await modules({UtilLayout:'app/layouts/UtilLayout.vue'})};
 const states = new Map();
@@ -506,17 +506,95 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
 
 // 相関図の区分切替と、図を開いたままのマスタ再読込。
 {
+ const { diagram } = await modules({diagram:'app/utils/relationMermaid.ts'});
+ const group = {ObjType:2, x:0,y:0,width:20,height:20};
+ const source = diagram.relationMermaid([
+   {...group,ObjId:'a',Label:'甲'}, {...group,x:12,ObjId:'b',Label:'乙'},
+   {...group,x:16,ObjType:1,ObjId:'c',Label:'人物'},
+   {...group,x:40,ObjType:1,ObjId:'d',Label:'枠外'}
+ ],[{SourceObjId:'c',TargetObjId:'d',LineType:1,RelationType:'友人',Color:'#123456'}],row=>row,row=>row.Label);
+ assert.match(source,/node3\["枠外"\][\s\S]*subgraph node0[\s\S]*node0_empty[\s\S]*subgraph node1 \["乙"\]\n    node2\["人物"\]/);
+ assert.equal(source.split('人物').length,2);
+ assert.ok(source.includes('node2 -->|"友人"| node3'));
+}
+{
+ const row={RelationMapId:'1',RelationMapName:'初期',UpdateDate:'v1'};
+ const copy={...row,RelationMapId:'2',RelationMapName:'初期（コピー）'};
+ const base=requestFor({'/RelationMap.php?WorkId=work':[row],
+   '/GetRelationList.php?WorkId=work&RelationMapId=2':{Map:copy,RelationMasterList:[],ObjectList:[],RelationList:[],CharacterList:[]}});
+ let saved;
+ const request=async(url,method,payload)=>{
+   if(url!=='/RelationMap.php') return base(url,method,payload);
+   saved=payload;
+   if(payload.Operation==='diagram') return ok({UpdateDate:'v2',ObjectList:{},RelationList:{}});
+   return ok({Maps:[row,copy],RelationMapId:'2'});
+ };
+ let warning='',allow=false;
+ const view=mount('RelationMapList',{request,dialogs:{...dialogs,confirm:async msg=>{warning=msg;return allow;}},isAdmin:false});await settle();
+ assert.equal(view.buttons('DeleteButton ButtonSmall').length,0);
+ await click(view.buttons('SecondaryButton ButtonSmall ButtonFull')[0]);
+ assert.equal(get(view.field('相関図名')),copy.RelationMapName);
+ await click(view.buttons('SaveButton')[0]);await settle();
+ assert.equal(saved.Operation,'copy');
+ assert.equal(saved.RelationMapId,'1');
+ assert.equal(view.find('RelationDiagram').props.mapId,'2');
+ const area=view.nodes().find(n=>n.props.class==='RelationCanvas');
+ const grid=view.nodes().find(n=>n.props.class==='RelationCanvasContent');
+ Object.assign(area,{scrollLeft:100,scrollTop:200});
+ let captured=0;
+ grid.setPointerCapture=id=>{captured=id;};
+ const mouse={target:grid,currentTarget:grid,pointerType:'mouse',pointerId:5,button:0,buttons:1,clientX:50,clientY:80,preventDefault(){}};
+ grid.props.onPointerdown({...mouse,button:2});
+ grid.props.onPointerdown({...mouse,target:{}});
+ assert.equal(captured,0);
+ grid.props.onPointerdown(mouse);
+ assert.equal(captured,5);
+ grid.props.onPointermove({...mouse,clientX:80,clientY:60});
+ assert.deepEqual([area.scrollLeft,area.scrollTop],[70,220]);
+ grid.props.onPointerup(mouse);
+ grid.props.onPointermove(mouse);
+ assert.deepEqual([area.scrollLeft,area.scrollTop],[70,220]);
+ await settle();
+ assert.equal(view.buttons('PrimaryButton')[0].props.disabled,true);
+ const description=view.field('説明');
+ assert.equal(description.props.textAreaFlg,true);
+ await click(view.buttons('SecondaryButton ButtonSmall')[0]);await settle();
+ const editor=view.find('TextAreaComponent');
+ set(editor,'一行目\n二行目');
+ await click(view.buttons('SaveButton')[0]);await settle();
+ assert.equal(get(description),'一行目\n二行目');
+ assert.equal(view.buttons('PrimaryButton')[0].props.disabled,false);
+ const name=view.field('相関図名');
+ set(name,'最新');name.emit('value-change');await settle();
+ await click(view.buttons('PrimaryButton')[0]);await settle();
+ assert.equal(saved.Operation,'diagram');
+ assert.equal(saved.RelationMapName,'最新');
+ assert.equal(saved.Description,'一行目\n二行目');
+ assert.equal(view.buttons('PrimaryButton')[0].props.disabled,true);
+ set(name,'変更中');name.emit('value-change');await settle();
+ await click(view.buttons('DeleteButton')[0]);await settle();
+ assert.match(warning,/最新.*未保存/);
+ assert.equal(saved.Operation,'diagram');
+ allow=true;
+ await click(view.buttons('DeleteButton')[0]);await settle();
+ assert.equal(saved.Operation,'delete');
+ assert.equal(saved.UpdateDate,'v2');
+ assert.equal(saved.RelationMapId,'2');
+ assert.equal(view.buttons('SuccessButton').length,1);
+ view.close();
+}
+{
  const basic=[{RelationMasterId:'a',LineType:1,RelationType:'好意'},{RelationMasterId:'b',LineType:2,RelationType:'友人'}];
  const request=requestFor({
-   '/GetRelationList.php':{RelationMasterList:basic,ObjectList:[],RelationList:[],CharacterList:[]},
+   '/GetRelationList.php?WorkId=work&RelationMapId=1':{Map:{RelationMapName:'初期',UpdateDate:'v1'},RelationMasterList:basic,ObjectList:[],RelationList:[],CharacterList:[]},
    '/RelationMaster.php?WorkId=work':[...basic,{RelationMasterId:'c',LineType:2,RelationType:'戦友'}]
  });
- const view=mount('RelationDiagram',{request,dialogs,isAdmin:false});await settle();
+ const view=mount('RelationDiagram',{request,dialogs,isAdmin:false,workId:'work',mapId:'1'});await settle();
  const [line,relation]=view.all().filter(x=>x.type.__name==='SelectBoxComponent');
  assert.equal(get(relation),'好意');
  set(line,'2');line.emit('value-change');await settle();
  assert.equal(get(relation),'友人');
- await click(view.buttons('SecondaryButton')[1]);
+ await click(view.buttons('SecondaryButton')[2]);
  assert.deepEqual(relation.props.options.map(o=>o.label),['友人','戦友']);
  assert.equal(get(relation),'友人');
  view.close();

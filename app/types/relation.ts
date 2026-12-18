@@ -28,3 +28,12 @@ export interface RelationMasterRow extends Record<string, unknown> {
   Color: string;
   UpdateDate?: string;
 }
+
+export interface RelationMapRow extends Record<string, unknown> {
+  RelationMapId: string;
+  RelationMapName: string;
+  Description: string | null;
+  CharacterCount: number;
+  LineCount: number;
+  UpdateDate: string;
+}

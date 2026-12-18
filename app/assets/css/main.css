@@ -2565,6 +2565,7 @@ body.DarkMode .FieldErrorIcon .ErrorTooltip::after {
 }
 
 .RelationCanvasContent {
+  cursor: grab;
   position: relative;
   width: 3000px;
   height: 3000px;
@@ -2573,6 +2574,12 @@ body.DarkMode .FieldErrorIcon .ErrorTooltip::after {
     linear-gradient(to right, rgba(0, 0, 0, 0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(0, 0, 0, 0.06) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.RelationCanvasContent.IsPanning,
+.RelationCanvasContent.IsPanning * {
+  cursor: grabbing;
+  user-select: none;
 }
 
 body.DarkMode .RelationCanvasContent {

@@ -83,7 +83,7 @@ import MoveSetting from "../../components/work/MoveSetting.vue";
 import TagSetting from "../../components/work/TagSetting.vue";
 import ExchangeSetting from "../../components/work/ExchangeSetting.vue";
 import SerifSetting from "../../components/work/SerifSetting.vue";
-import RelationDiagram from "../../components/work/RelationDiagram.vue";
+import RelationMapList from "../../components/work/RelationMapList.vue";
 import RelationMasterSetting from "../../components/work/RelationMasterSetting.vue";
 import StoryCreation from "../../components/work/StoryCreation.vue";
 import PlotCreation from "../../components/work/PlotCreation.vue";
@@ -143,7 +143,7 @@ const workViews: Record<WorkMenuId, Component> = {
   MenuTag: TagSetting,
   MenuSerif: SerifSetting,
   MenuExchange: ExchangeSetting,
-  MenuRelation: RelationDiagram,
+  MenuRelation: RelationMapList,
   MenuRelationMaster: RelationMasterSetting,
   MenuStory: StoryCreation,
   MenuPlot: PlotCreation,
