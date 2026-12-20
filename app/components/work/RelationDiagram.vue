@@ -603,7 +603,7 @@ function exportDiagram() {
   const source = relationMermaid(objects.value, lines.value, rect, row => String(character(row)?.CharaName || row.Label || ''));
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([source], { type: 'text/plain;charset=utf-8' }));
-  link.download = filename.value + '.mmd';
+  link.download = filename.value + '_' + Date.now() + '.mmd';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -712,7 +712,7 @@ async function capture() {
           fill: '#222'
         }, String(chara?.CharaName || row.Label));
       }
-      await downloadSvgPng(output, width, height, filename.value + '.png');
+      await downloadSvgPng(output, width, height, filename.value + '_' + Date.now() + '.png');
     });
   } catch (error) {
     if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0003', '画像の保存'));
