@@ -106,7 +106,7 @@ const timeline = computed(() => filteredRows.value.flatMap(row => {
       ParentKey: String(row.TimeId),
       IsChild: true,
       DateText: detailPeriod(detail),
-      LabelText: '└ ' + String(detail.Title),
+      LabelText: String(detail.Title),
       TooltipText: String(detail.Title || '') + '\n' + detailPeriod(detail),
       StartValue: date.Value,
       EndValue: Math.max(date.Value, end.Value),

@@ -7,12 +7,7 @@ export interface TimelineEntry {
   EndValue: number;
   HasPeriod: boolean;
   ParentKey?: string | number;
+  CharacterId?: string;
+  CharacterName?: string;
   IsChild?: boolean;
-}
-export interface TimelineCard {
-  Entry: TimelineEntry;
-  Left: number;
-  Width: number;
-  Side: number;
-  Lane: number;
 }

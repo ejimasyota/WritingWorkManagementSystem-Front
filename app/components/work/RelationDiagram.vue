@@ -2,6 +2,7 @@
 import RelationMasterSetting from './RelationMasterSetting.vue';
 import { lineOptions, relationCandidates } from '../../utils/relationMaster';
 import type { RelationMasterRow } from '../../types/relation';
+import { relationHtml } from '../../utils/relationHtml';
 import { relationMermaid } from '../../utils/relationMermaid';
 import { selectionOrder } from '../../utils/selectionOrder';
 import { trackNavigation } from '../../composables/useDiscardGuard';
@@ -599,17 +600,22 @@ const exportOpen = ref(false);
 function exportDiagram() {
   const format = fields.getValue<string>('format', 'png');
   exportOpen.value = false;
-  if (format === 'png') return capture();
+  if (format === 'png' || format === 'html') return capture(format);
   const source = relationMermaid(objects.value, lines.value, rect, row => String(character(row)?.CharaName || row.Label || ''));
+  downloadText(source, 'mmd');
+}
+
+function downloadText(source: string, extension: 'mmd' | 'html') {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([source], { type: 'text/plain;charset=utf-8' }));
-  link.download = filename.value + '_' + Date.now() + '.mmd';
+  const type = extension === 'html' ? 'text/html' : 'text/plain';
+  link.href = URL.createObjectURL(new Blob([source], { type: type + ';charset=utf-8' }));
+  link.download = filename.value + '_' + Date.now() + '.' + extension;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-/** 現在のズーム値を変えずに配置範囲をPNGにする。 */
-async function capture() {
+/** 現在のズーム値を変えずに配置範囲をPNGとHTMLで共用する。 */
+async function capture(format: 'png' | 'html') {
   if (busy.value) return;
   if (!objects.value.length) {
     await props.dialogs.error(messageFormat('ERROR', 'E_0067'));
@@ -712,10 +718,15 @@ async function capture() {
           fill: '#222'
         }, String(chara?.CharaName || row.Label));
       }
+      if (format === 'html') {
+        const source = new XMLSerializer().serializeToString(output);
+        downloadText(relationHtml(map.value?.RelationMapName || '相関図', source), 'html');
+        return;
+      }
       await downloadSvgPng(output, width, height, filename.value + '_' + Date.now() + '.png');
     });
   } catch (error) {
-    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0003', '画像の保存'));
+    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0003', '相関図の出力'));
   } finally {
     busy.value = false;
   }
@@ -987,7 +998,7 @@ onMounted(load);
     </BaseDialog>
     <BaseDialog v-model="exportOpen" title="出力設定">
       <SelectBoxComponent :ref="el => fields.register('format', el, 'png')" label="出力形式"
-        :options="[{value:'png',label:'PNG'},{value:'mermaid',label:'Mermaid'}]" />
+        :options="[{value:'png',label:'PNG'},{value:'html',label:'HTML'},{value:'mermaid',label:'Mermaid'}]" />
       <template #actions>
         <ButtonComponent variant="CloseButton" @click="exportOpen = false">閉じる</ButtonComponent>
         <ButtonComponent variant="PrimaryButton" @click="exportDiagram">出力</ButtonComponent>

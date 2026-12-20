@@ -134,7 +134,9 @@ const timeline = computed(() => {
     return [{
       Key: String(row.BiographyId),
       DateText: dateText + age,
-      LabelText: content ? name + '：' + content : name,
+      CharacterId: String(row.CharaId),
+      CharacterName: name,
+      LabelText: content || name,
       TooltipText: name + age + '\n' + dateText + '\n' + content,
       StartValue: date.Value,
       EndValue: date.Value,
