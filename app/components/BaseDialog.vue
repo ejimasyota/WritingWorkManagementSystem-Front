@@ -22,7 +22,7 @@ const props = withDefaults(defineProps<Props>(), {
   showTitle: true,
   closeOnEscape: true
 });
-const emit = defineEmits(['update:modelValue', 'close']);
+const emit = defineEmits(['update:modelValue', 'close', 'after-leave']);
 const dialogId = Symbol('dialog');
 const layer = computed(() => dialogLayer(dialogId));
 let disposed = false;
@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="Dialog" @after-leave="restoreFocus">
+    <Transition name="Dialog" @after-leave="restoreFocus(); emit('after-leave')">
       <div v-if="modelValue" class="DialogOverlay" :style="{ zIndex: layer }">
         <div
           ref="container"

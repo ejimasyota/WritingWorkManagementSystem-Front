@@ -291,15 +291,22 @@ onMounted(async () => {
       :title="dialogTitle"
       size="DialogLarge"
     >
-      <section
-        :key="revision"
-        class="FormSection"
-      >
-        <h3 class="FormSectionTitle">基本</h3>
-        <div class="FormGrid">
+      <div :key="revision">
+        <section class="FormSection" aria-label="基本">
+          <h3 class="FormSectionTitle">基本</h3>
+          <TextFieldComponent
+            :ref="el => fields.register('Situation', el, form.Situation)"
+            label="場面"
+            :readonly="!canEdit"
+            :error="errors.Situation"
+            text-area-flg
+          />
+        </section>
+        <section class="FormSection" aria-label="発言者">
+          <h3 class="FormSectionTitle">発言者</h3>
           <NarrativeSpeakerField
             ref="speakerField"
-            class="FormGridFullWidth"
+            hide-manage-button
             :request="request"
             :dialogs="dialogs"
             :work-id="work?.WorkId || ''"
@@ -310,32 +317,24 @@ onMounted(async () => {
             :flashback="form.Flashback"
             :readonly="!canEdit"
           />
-          <div class="FormGridFullWidth">
-            <TextFieldComponent
-              :ref="el => fields.register('Situation', el, form.Situation)"
-              label="場面"
-              :readonly="!canEdit"
-              :error="errors.Situation"
-              text-area-flg
-             />
-          </div>
+        </section>
+        <section class="FormSection" aria-label="内容">
+          <h3 class="FormSectionTitle">内容</h3>
           <CheckBoxComponent
             :ref="el=>fields.register('Monologue',el,form.Monologue)"
             label="モノローグ"
             :readonly="!canEdit"
-           />
-          <div class="FormGridFullWidth">
-            <TextFieldComponent
-              :ref="el => fields.register('Content', el, form.Content)"
-              label="セリフ内容"
-              :readonly="!canEdit"
-              :error="errors.Content"
-              text-area-flg
-              required
-             />
-          </div>
-        </div>
-      </section>
+          />
+          <TextFieldComponent
+            :ref="el => fields.register('Content', el, form.Content)"
+            label="セリフ内容"
+            :readonly="!canEdit"
+            :error="errors.Content"
+            text-area-flg
+            required
+          />
+        </section>
+      </div>
       <template #actions>
         <ButtonComponent
           type="button"
@@ -349,6 +348,12 @@ onMounted(async () => {
           閉じる
         </ButtonComponent>
         <template v-if="canEdit">
+          <ButtonComponent
+            type="button"
+            variant="SecondaryButton"
+            :disabled="speakerField?.busy"
+            @click="speakerField?.manage()"
+          >汎用キャラの管理</ButtonComponent>
           <ButtonComponent
             type="button"
             variant="ClearButton"

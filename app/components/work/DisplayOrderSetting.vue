@@ -124,7 +124,7 @@ function saveOrder() {
   }
   if (pending) commit(pending);
   else renumber(rows.value.filter(row => row.DisplayOrder !== null));
-  if (dirty.value) return requestOrder(master.value, true);
+  return requestOrder(master.value, true);
 }
 function sortBy(key: 'NameRank' | 'CreatedRank') {
   pending = undefined;
@@ -153,7 +153,7 @@ function move(from: number | null, to: number) {
         <ButtonComponent variant="SecondaryButton" :disabled="busy" @click="sortBy('NameRank')">名前順に戻す</ButtonComponent>
         <ButtonComponent v-if="master !== 'SpeakerPreset'" variant="SecondaryButton" :disabled="busy" @click="sortBy('CreatedRank')">登録順</ButtonComponent>
         <ButtonComponent variant="SecondaryButton" :disabled="busy || !dirty" @click="clear">クリア</ButtonComponent>
-        <ButtonComponent variant="SuccessButton" :disabled="busy || !dirty" @click="saveOrder">保存</ButtonComponent>
+        <ButtonComponent variant="SuccessButton" :disabled="busy" @click="saveOrder">保存</ButtonComponent>
       </div>
     </div>
     <div class="TableContainer OrderTable">

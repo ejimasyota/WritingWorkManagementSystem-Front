@@ -8,7 +8,7 @@ import type { BackendRequest } from '../../types/backend';
 import type { RelationMasterRow } from '../../types/relation';
 import { requireSuccess, reportBackendError } from '../../utils/backend';
 import { readWorkAccess } from '../../utils/workAccess';
-import { lineOptions, relationCandidates } from '../../utils/relationMaster';
+import { lineOptions } from '../../utils/relationMaster';
 import { messageFormat } from '../../utils/messages';
 import { safeTagColor } from '../../utils/tagStyle';
 import { CONST_VARIABLE } from '../../config/Const';
@@ -26,9 +26,7 @@ const fields = useInputFields();
 const spinner = useOperationSpinner();
 const access = ref<Awaited<ReturnType<typeof readWorkAccess>>>();
 const rows = ref<RelationMasterRow[]>([]);
-const filter = ref(props.initialLine || '');
-const visible = computed(() => (filter.value ? relationCandidates(rows.value, filter.value) : rows.value)
-  .filter(row => !row.Basic));
+const visible = computed(() => rows.value.filter(row => !row.Basic));
 const role = computed(() => props.isAdmin ? '管理者' : access.value?.isCreator ? '作成者' : 'アシスタント');
 const canEdit = computed(() => !!access.value && (props.isAdmin || access.value.isCreator));
 const selected = ref<RelationMasterRow>();
@@ -38,7 +36,7 @@ const revision = ref(0);
 const errors = ref<Record<string, string>>({});
 const columns: TableColumn[] = [
   { key: 'Detail', label: '詳細', width: 110 },
-  { key: 'LineType', label: '矢印区分', sortable: true, format: v => lineOptions.find(o => o.value === String(v))?.label || '' },
+  { key: 'LineType', label: '矢印区分', sortable: true, filterable: true, format: v => lineOptions.find(o => o.value === String(v))?.label || '' },
   { key: 'RelationType', label: '関係名', sortable: true, filterable: true },
   { key: 'Color', label: 'カラー' },
   ...metadataColumns()
@@ -101,10 +99,6 @@ async function persist(operation: 'save' | 'delete') {
     }), '関係マスタの更新に失敗しました'));
     if (disposed) return;
     rows.value = result;
-    if (filter.value && operation === 'save') {
-      filter.value = String(LineType);
-      fields.setValue('filter', filter.value);
-    }
     opened.value = false;
     emit('changed', result);
   } catch (error) {
@@ -119,12 +113,9 @@ async function persist(operation: 'save' | 'delete') {
   <div>
     <WorkContentHeader v-if="!embeddedWorkId" title="関係マスタ" icon="fa-project-diagram" :work-title="access?.work.WorkTitle" :role="role" />
     <div class="RelationMasterTools">
-      <SelectBoxComponent :ref="el => fields.register('filter', el, filter)" label="矢印区分"
-        :options="[{value:'',label:'すべて'}, ...lineOptions]" hide-list-button
-        @value-change="filter = fields.getValue('filter', '')" />
       <ButtonComponent v-if="canEdit" variant="SuccessButton" :disabled="busy" @click="open()">追加</ButtonComponent>
     </div>
-    <TableComponent :rows="visible" :columns="canEdit ? columns : columns.slice(1)" row-key="RelationMasterId" :hide-meta="hideMeta" :loading="busy" :page-reset-key="filter">
+    <TableComponent :rows="visible" :columns="canEdit ? columns : columns.slice(1)" row-key="RelationMasterId" :hide-meta="hideMeta" :loading="busy">
       <template #cell-Detail="{ row }">
         <ButtonComponent v-if="canEdit" variant="PrimaryButton ButtonSmall" :disabled="busy" @click="open(row as RelationMasterRow)">詳細</ButtonComponent>
       </template>
@@ -135,7 +126,7 @@ async function persist(operation: 'save' | 'delete') {
     <BaseDialog v-model="opened" guard-changes :close-on-escape="!busy" :title="selected ? '関係マスタ（編集）' : '関係マスタ（新規登録）'" size="DialogMedium">
       <section :key="revision" class="FormSection">
         <h3 class="FormSectionTitle">基本</h3>
-        <SelectBoxComponent :ref="el => fields.register('LineType', el, String(selected?.LineType || filter || '1'))"
+        <SelectBoxComponent :ref="el => fields.register('LineType', el, String(selected?.LineType || initialLine || '1'))"
           label="矢印区分" :options="lineOptions" hide-list-button required :readonly="busy" :error="errors.LineType" />
         <TextFieldComponent :ref="el => fields.register('RelationType', el, selected?.RelationType || '')"
           label="関係名" :maxlength="100" required :readonly="busy" :error="errors.RelationType" />

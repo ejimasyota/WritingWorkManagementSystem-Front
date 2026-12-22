@@ -555,7 +555,7 @@ async function deleteMap() {
 
 type Versions = Record<string, { Id: string; UpdateDate: string }>;
 async function save() {
-  if (!canEdit.value || busy.value || !map.value || !dirty()) return;
+  if (!canEdit.value || busy.value || !map.value) return;
   const RelationMapName = fields.getValue('RelationMapName','').trim();
   const Description = fields.getValue('Description','');
   if (!RelationMapName || RelationMapName.length > 50) {
@@ -749,7 +749,7 @@ onMounted(load);
         v-if="canEdit"
         type="button"
         variant="PrimaryButton"
-        :disabled="busy || !dirty()"
+        :disabled="busy"
         @click="save"
       >
         <i

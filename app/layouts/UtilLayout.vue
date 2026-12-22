@@ -139,12 +139,6 @@ const defaultMenus: SidebarMenu[] = [{
   icon: 'fa-calendar-alt',
   admin: true
 }, {
-  id: CONST_VARIABLE.MENU_ID.TEMPLATE_MASTER,
-  section: 'マスタ管理',
-  label: 'テンプレートマスタ',
-  icon: 'fa-file-lines',
-  admin: true
-}, {
   id: CONST_VARIABLE.MENU_ID.PROJECT_MANAGEMENT,
   section: '管理',
   label: '作品一覧管理',

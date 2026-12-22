@@ -127,8 +127,6 @@ export const CONST_VARIABLE = {
     NOTIFICATION_ADMIN: "MenuSystemNotificationAdmin",
     // 7. 元号マスタ
     ERA_MASTER: "MenuEraMaster",
-    // 8. テンプレートマスタ
-    TEMPLATE_MASTER: "MenuTemplateMaster",
 
     /* ------------------------------
      * 2. 作品管理画面

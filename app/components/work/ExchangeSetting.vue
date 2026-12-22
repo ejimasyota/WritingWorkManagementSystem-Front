@@ -237,7 +237,9 @@ function rowPosition(row: NarrativeDraftRow) {
   return rowPositions.value.get(row.localKey) || 0;
 }
 
+const rowLimit = 100;
 function addRow() {
+  if (rows.value.length >= rowLimit) return;
   if (!canEdit.value || busy.value) return;
   openRow(null);
 }
@@ -290,6 +292,7 @@ function changeRowField(key: keyof typeof rowForm) {
 }
 
 async function commitRow() {
+  if (!editingRow.value && rows.value.length >= rowLimit) return;
   if (!canEdit.value || busy.value) return;
   const values = rowFields.getValues(rowForm);
   const speaker = values.ActionLine ? undefined : speakerField.value?.getSelection();
@@ -575,6 +578,9 @@ onMounted(async () => {
         </section>
         <section class="FormSection">
           <h3 class="FormSectionTitle">掛け合い行</h3>
+          <span class="TagCountLabel">登録数: {{ rows.length }} / {{ rowLimit }}
+            <InfoIconComponent title="掛け合い行" :message="rowLimit + '行まで登録できます。'" label="登録数の説明" />
+          </span>
 
           <div class="StoryList">
             <template
@@ -648,7 +654,7 @@ onMounted(async () => {
         <ButtonComponent
           type="button"
           variant="PrimaryButton ButtonSmall"
-          @click="addRow"
+          :disabled="rows.length >= rowLimit" @click="addRow"
         >行を追加</ButtonComponent>
       </template>
       <template #actions>

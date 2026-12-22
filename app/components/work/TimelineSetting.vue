@@ -713,12 +713,9 @@ onMounted(async () => {
       size="DialogLarge"
       @close="closeDetail"
     >
-      <section
-        v-if="detailDraft"
-        :key="detailDraft.localKey"
-        class="FormSection"
-      >
-        <div class="FormGrid">
+      <div v-if="detailDraft" :key="detailDraft.localKey">
+        <section class="FormSection">
+          <h3 class="FormSectionTitle">基本</h3>
           <TextFieldComponent
             :ref="detailFieldRef(detailDraft, 'Title', String(detailDraft.Title || ''))"
             :error="errors[detailKey(detailDraft, 'Title')]"
@@ -728,39 +725,6 @@ onMounted(async () => {
             :maxlength="30"
           />
           <TextFieldComponent
-            :ref="detailFieldRef(detailDraft, 'StartDate', String(detailDraft.StartDate || ''))"
-            :error="errors[detailKey(detailDraft, 'StartDate')]"
-            label="開始年月日"
-            :readonly="!canEdit"
-            input-readonly
-            :date-picker-flg="canEdit"
-            required
-          />
-          <TextFieldComponent
-            :ref="detailFieldRef(detailDraft, 'StartTime', String(detailDraft.StartTime || ''))"
-            :error="errors[detailKey(detailDraft, 'StartTime')]"
-            label="開始時分"
-            type="time"
-            :readonly="!canEdit"
-            :maxlength="5"
-          />
-          <TextFieldComponent
-            :ref="detailFieldRef(detailDraft, 'EndDate', String(detailDraft.EndDate || ''))"
-            :error="errors[detailKey(detailDraft, 'EndDate')]"
-            label="終了年月日"
-            :readonly="!canEdit"
-            input-readonly
-            :date-picker-flg="canEdit"
-          />
-          <TextFieldComponent
-            :ref="detailFieldRef(detailDraft, 'EndTime', String(detailDraft.EndTime || ''))"
-            :error="errors[detailKey(detailDraft, 'EndTime')]"
-            label="終了時分"
-            type="time"
-            :readonly="!canEdit"
-            :maxlength="5"
-          />
-          <TextFieldComponent
             :ref="detailFieldRef(detailDraft, 'Content', String(detailDraft.Content || ''))"
             :error="errors[detailKey(detailDraft, 'Content')]"
             label="内容"
@@ -768,38 +732,79 @@ onMounted(async () => {
             text-area-flg
             required
           />
-        </div>
-        <RelatedItemsEditor
-          :ref="detailFieldRef(detailDraft, 'CharaInfo', detailDraft.CharaInfo || [])"
-          label="関連キャラ"
-          :items="characters"
-          id-key="CharaId"
-          name-key="CharaName"
-          :readonly="!canEdit"
-          :dialogs="dialogs"
-          icon="fa-user"
-        />
-        <RelatedItemsEditor
-          :ref="detailFieldRef(detailDraft, 'StageInfo', detailDraft.StageInfo || [])"
-          label="関連舞台"
-          :items="stages"
-          id-key="StageId"
-          name-key="StageName"
-          :readonly="!canEdit"
-          :dialogs="dialogs"
-          icon="fa-map-marked-alt"
-        />
-        <RelatedItemsEditor
-          :ref="detailFieldRef(detailDraft, 'BuildInfo', detailDraft.BuildInfo || [])"
-          label="関連建物"
-          :items="builds"
-          id-key="BuildId"
-          name-key="BuildName"
-          :readonly="!canEdit"
-          :dialogs="dialogs"
-          icon="fa-landmark"
-        />
-      </section>
+        </section>
+        <section class="FormSection">
+          <h3 class="FormSectionTitle">タイムスタンプ</h3>
+          <div class="FormGrid">
+            <TextFieldComponent
+              :ref="detailFieldRef(detailDraft, 'StartDate', String(detailDraft.StartDate || ''))"
+              :error="errors[detailKey(detailDraft, 'StartDate')]"
+              label="開始年月日"
+              :readonly="!canEdit"
+              input-readonly
+              :date-picker-flg="canEdit"
+              required
+            />
+            <TextFieldComponent
+              :ref="detailFieldRef(detailDraft, 'StartTime', String(detailDraft.StartTime || ''))"
+              :error="errors[detailKey(detailDraft, 'StartTime')]"
+              label="開始時分"
+              type="time"
+              :readonly="!canEdit"
+              :maxlength="5"
+            />
+            <TextFieldComponent
+              :ref="detailFieldRef(detailDraft, 'EndDate', String(detailDraft.EndDate || ''))"
+              :error="errors[detailKey(detailDraft, 'EndDate')]"
+              label="終了年月日"
+              :readonly="!canEdit"
+              input-readonly
+              :date-picker-flg="canEdit"
+            />
+            <TextFieldComponent
+              :ref="detailFieldRef(detailDraft, 'EndTime', String(detailDraft.EndTime || ''))"
+              :error="errors[detailKey(detailDraft, 'EndTime')]"
+              label="終了時分"
+              type="time"
+              :readonly="!canEdit"
+              :maxlength="5"
+            />
+          </div>
+        </section>
+        <section class="FormSection">
+          <h3 class="FormSectionTitle">関連</h3>
+          <RelatedItemsEditor
+            :ref="detailFieldRef(detailDraft, 'CharaInfo', detailDraft.CharaInfo || [])"
+            label="関連キャラ"
+            :items="characters"
+            id-key="CharaId"
+            name-key="CharaName"
+            :readonly="!canEdit"
+            :dialogs="dialogs"
+            icon="fa-user"
+          />
+          <RelatedItemsEditor
+            :ref="detailFieldRef(detailDraft, 'StageInfo', detailDraft.StageInfo || [])"
+            label="関連舞台"
+            :items="stages"
+            id-key="StageId"
+            name-key="StageName"
+            :readonly="!canEdit"
+            :dialogs="dialogs"
+            icon="fa-map-marked-alt"
+          />
+          <RelatedItemsEditor
+            :ref="detailFieldRef(detailDraft, 'BuildInfo', detailDraft.BuildInfo || [])"
+            label="関連建物"
+            :items="builds"
+            id-key="BuildId"
+            name-key="BuildName"
+            :readonly="!canEdit"
+            :dialogs="dialogs"
+            icon="fa-landmark"
+          />
+        </section>
+      </div>
       <template #actions>
         <ButtonComponent
           type="button"

@@ -315,21 +315,21 @@ onMounted(async () => {
         class="FormSection"
       >
         <h3 class="FormSectionTitle">基本</h3>
+        <ToogleComponent
+          :ref="el => fields.register('UseRealEra', el, useRealEra)"
+          label="実元号を使用"
+          :readonly="!canEdit"
+          @value-change="changeRealEra"
+        />
+        <SelectBoxComponent
+          v-if="useRealEra"
+          :ref="el => fields.register('RealEraId', el, '')"
+          label="実元号"
+          :options="eraOptions"
+          :readonly="!canEdit"
+          @value-change="applyRealEra"
+        />
         <div class="FormGrid">
-          <ToogleComponent
-            :ref="el => fields.register('UseRealEra', el, useRealEra)"
-            label="実元号を使用"
-            :readonly="!canEdit"
-            @value-change="changeRealEra"
-          />
-          <SelectBoxComponent
-            v-if="useRealEra"
-            :ref="el => fields.register('RealEraId', el, '')"
-            label="実元号"
-            :options="eraOptions"
-            :readonly="!canEdit"
-            @value-change="applyRealEra"
-          />
           <div class="FormGridFullWidth">
             <TextFieldComponent
               :ref="el => fields.register('EraName', el, form.EraName)"

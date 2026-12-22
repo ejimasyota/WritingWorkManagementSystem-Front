@@ -49,11 +49,29 @@ const form = reactive({
 const errors = ref<Record<string, string>>({});
 const formRevision = ref(0);
 const opened = ref(false);
-const formSection = ref<HTMLElement>();
+const editorOpen = ref(false);
+const groupId = ref('');
+const events = ref<WorkSettingRow[]>([]);
+let nextKey = 0;
 const dialogTitle = computed(() => {
-  let mode = '新規登録';
-  if (selected.value) mode = canEdit.value ? '編集' : '詳細';
-  return '経歴一覧（' + mode + '）';
+  const name = characters.value.find(row => String(row.CharaId) === groupId.value)?.CharaName;
+  return '経歴一覧（' + (groupId.value ? name || '詳細' : '新規登録') + '）';
+});
+// 一覧を開いた時点の行と比較し、他のユーザーが追加した行は削除対象にしない。
+const original = computed(() => rows.value.filter(row => String(row.CharaId) === groupId.value));
+const changes = computed(() => {
+  const before = new Map(original.value.map(row => [row.BiographyId, row]));
+  const edits: Record<string, unknown>[] = [];
+  for (const row of events.value) {
+    const old = before.get(row.BiographyId);
+    before.delete(row.BiographyId);
+    if (old && ['EventDate', 'Age', 'Content'].every(key => String(old[key]) === String(row[key]))) continue;
+    edits.push({ BiographyId: old?.BiographyId ?? null, UpdateDate: old?.UpdateDate,
+      CharaId: row.CharaId, EventDate: row.EventDate, Content: row.Content });
+  }
+  for (const row of before.values()) edits.push({ BiographyId: row.BiographyId, CharaId: row.CharaId,
+    UpdateDate: row.UpdateDate, Deleted: true });
+  return edits;
 });
 const chartVisible = ref(false);
 const chartNames = ref<string[]>([]);
@@ -69,7 +87,6 @@ const byCharacter = computed(() => {
   }
   return [...groups.values()];
 });
-const events = computed(() => rows.value.filter(row => String(row.CharaId) === selectedCharacterId.value));
 const detailOpen = ref(false);
 const detailLoading = ref(false);
 const detailRow = ref<CharacterRow>();
@@ -94,6 +111,8 @@ const columns: TableColumn[] = [{
   label: '詳細',
   width: 110,
   minWidth: 110
+}, {
+  key: 'CharaName', label: 'キャラ名', sortable: true, filterable: true
 }, {
   key: 'EventDate',
   width: 220,
@@ -175,7 +194,7 @@ function clearChartFilter() {
 
 function selectTimelineRow(key: string) {
   const row = rows.value.find(item => String(item.BiographyId) === key);
-  if (row) selectRow(row);
+  if (row) openGroup(row, true);
 }
 
 async function verifyAccess() {
@@ -231,42 +250,33 @@ function updateAge() {
   fields.setValue('Age', age >= 0 ? String(age) : '', 'draft');
 }
 
-async function selectRow(row: WorkSettingRow) {
+function openGroup(row?: WorkSettingRow, edit = false) {
+  if (saving.value || loading.value) return;
+  groupId.value = String(row?.CharaId ?? '');
+  selectedCharacterId.value = groupId.value;
+  events.value = original.value.map(item => ({ ...item }));
+  opened.value = true;
+  if (edit && row) editEvent(row);
+}
+
+function editEvent(row?: WorkSettingRow) {
   if (saving.value) return;
-  selected.value = {
-    ...row
-  };
+  selected.value = row || null;
   Object.assign(form, {
-    CharaId: String(row.CharaId ?? ''),
-    EventDate: String(row.EventDate ?? ''),
-    Age: String(row.Age ?? ''),
-    Content: String(row.Content ?? '')
+    CharaId: String(row?.CharaId ?? groupId.value),
+    EventDate: String(row?.EventDate ?? ''),
+    Age: String(row?.Age ?? ''),
+    Content: String(row?.Content ?? '')
   });
   selectedCharacterId.value = form.CharaId;
   fields.setValues(form);
   errors.value = {};
-  opened.value = true;
-  await nextTick();
-  formSection.value?.closest('.DialogContent')?.scrollTo({ top: 0, behavior: 'instant' });
-}
-
-function clear() {
-  if (!canEdit.value || saving.value) return;
-  selected.value = null;
-  selectedCharacterId.value = '';
-  Object.assign(form, {
-    CharaId: '',
-    EventDate: '',
-    Age: '',
-    Content: ''
-  });
-  fields.setValues(form);
-  errors.value = {};
   formRevision.value++;
+  editorOpen.value = true;
 }
 
-async function save() {
-  if (!canEdit.value || saving.value || loading.value) return;
+async function commitEvent() {
+  if (!canEdit.value || saving.value) return;
   const values = fields.getValues(form);
   errors.value = {};
   const character = characters.value.find(row => String(row.CharaId) === String(values.CharaId));
@@ -281,69 +291,47 @@ async function save() {
     fields.focus(first);
     return;
   }
-  const payload = {
-    ...values,
-    BiographyId: selected.value?.BiographyId ?? null,
-    UpdateDate: selected.value?.UpdateDate ?? null
-  };
-  saving.value = true;
-  let completed = false;
-  let saved: Record<string, unknown> = {};
-  try {
-    const finished = await spinner.run(async () => {
-      if (!(await verifyAccess()) || disposed) return;
-      saved = requireSuccess(await props.request<Record<string, unknown>>('/SaveBiography.php', 'POST', payload), messageFormat('ERROR', 'E_0003', '経歴の保存'));
-      if (disposed) return;
-      selected.value = { ...selected.value, ...payload, BiographyId: saved.BiographyId ?? payload.BiographyId, UpdateDate: String(saved.UpdateDate ?? payload.UpdateDate ?? '') };
-      completed = true;
-      return true;
-    });
-    if (!finished) return;
-    await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', '経歴の保存'));
-  } catch (error) {
-    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '経歴の保存'));
-  } finally {
-    if (!disposed) saving.value = false;
-  }
-  if (completed && !disposed) {
-    await load();
-    const latest = rows.value.find(row => String(row.BiographyId) === String(selected.value?.BiographyId));
-    if (latest) selectRow(latest);
-  }
+  const event = { UpdateDate: '', ...selected.value, ...values, CharaName: character?.CharaName,
+    BiographyId: selected.value?.BiographyId ?? 'new:' + (++nextKey) };
+  if (selected.value) events.value = events.value.map(row => row.BiographyId === event.BiographyId ? event : row);
+  else events.value.push(event);
+  editorOpen.value = false;
 }
 
 async function remove() {
   const row = selected.value;
-  if (!row || !canEdit.value || saving.value || loading.value) return;
-  saving.value = true;
-  let completed = false;
-  try {
-    if (!(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0001', 'この経歴を削除'))) || disposed) return;
-    const finished = await spinner.run(async () => {
-      if (!(await verifyAccess()) || disposed) return;
-      requireSuccess(await props.request('/DeleteBiography.php', 'POST', {
-        BiographyId: row.BiographyId,
-        UpdateDate: row.UpdateDate
-      }), messageFormat('ERROR', 'E_0003', '経歴の削除'));
-      if (disposed) return;
-      completed = true;
-      return true;
-    });
-    if (!finished) return;
-    await props.dialogs.info(messageFormat('INFO', 'I_0011', '削除'), messageFormat('INFO', 'I_0001', '経歴の削除'));
-  } catch (error) {
-    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '経歴の削除'));
-  } finally {
-    if (!disposed) saving.value = false;
-  }
-  if (completed && !disposed) {
-    close();
-    await load();
-  }
+  if (!row || !canEdit.value || saving.value) return;
+  if (!await props.dialogs.confirm('この経歴を一覧から削除しますか？保存すると削除が確定します。')) return;
+  events.value = events.value.filter(item => item.BiographyId !== row.BiographyId);
+  editorOpen.value = false;
 }
 
-/** キャラ詳細は閲覧専用のダイアログで開き、経歴フォームの入力を維持する。 */
-
+async function save() {
+  if (!canEdit.value || saving.value || loading.value) return;
+  if (!changes.value.length) {
+    if (!events.value.length) return props.dialogs.error('経歴を追加してください。');
+    opened.value = false;
+    return;
+  }
+  saving.value = true;
+  try {
+    const finished = await spinner.run(async () => {
+      if (!await verifyAccess() || disposed) return;
+      requireSuccess(await props.request('/SaveBiography.php', 'POST', { Rows: changes.value }),
+        messageFormat('ERROR', 'E_0003', '経歴の保存'));
+      return true;
+    });
+    if (!finished || disposed) return;
+    opened.value = false;
+    await props.dialogs.info(messageFormat('INFO', 'I_0011', '保存'), messageFormat('INFO', 'I_0001', '経歴の保存'));
+  } catch (error) {
+    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '経歴の保存'));
+    return;
+  } finally {
+    saving.value = false;
+  }
+  if (!disposed) await load();
+}
 
 async function showCharacter() {
   const row = characters.value.find(item => String(item.CharaId) === selectedCharacterId.value);
@@ -372,30 +360,11 @@ async function showCharacter() {
   }
 }
 
-/** 新規登録は入力状態を初期化してから同じダイアログを開く。 */
-
-
-function addEvent() {
-  const id = selectedCharacterId.value;
-  clear();
-  form.CharaId = selectedCharacterId.value = id;
-  fields.setValue('CharaId', id);
-}
-
-function openNew() {
-  if (!canEdit.value || saving.value || loading.value) return;
-  clear();
-  opened.value = true;
-}
-
-function close() {
-  opened.value = false;
-}
 onMounted(async () => {
   await load();
   if (!disposed && props.targetId) {
     const target = rows.value.find(row => String(row.BiographyId) === props.targetId);
-    if (target) selectRow(target);
+    if (target) openGroup(target, true);
   }
 });
 </script>
@@ -413,7 +382,7 @@ onMounted(async () => {
         v-if="canEdit"
         type="button"
         variant="SuccessButton"
-        @click="openNew"
+        @click="openGroup()"
       >
         <i
           class="fas fa-plus"
@@ -449,7 +418,7 @@ onMounted(async () => {
         <ButtonComponent
           type="button"
           variant="PrimaryButton ButtonSmall"
-          @click.stop="selectRow(row as WorkSettingRow)"
+          @click.stop="openGroup(row as WorkSettingRow)"
         >
           詳細
         </ButtonComponent>
@@ -529,25 +498,33 @@ onMounted(async () => {
       :saving="false"
       :dialogs="dialogs"
     />
-    <BaseDialog guard-changes
-      v-model="opened"
-      :title="dialogTitle"
-      size="DialogLarge"
-    >
+    <BaseDialog v-model="opened" guard-changes :dirty="changes.length > 0" :close-on-escape="!saving"
+      :title="dialogTitle" size="DialogLarge">
+      <ButtonComponent v-if="canEdit" variant="SecondaryButton" :disabled="saving" @click="editEvent()">追加</ButtonComponent>
+      <TableComponent :rows="events" :columns="columns" row-key="BiographyId" :hide-meta="hideMeta">
+        <template #cell-Detail="{ row }">
+          <ButtonComponent variant="PrimaryButton ButtonSmall" :disabled="saving" @click="editEvent(row as WorkSettingRow)">詳細</ButtonComponent>
+        </template>
+      </TableComponent>
+      <template #actions>
+        <ButtonComponent variant="CloseButton" :disabled="saving" @click="opened = false">閉じる</ButtonComponent>
+        <ButtonComponent v-if="canEdit" variant="SaveButton" :disabled="saving" @click="save">保存</ButtonComponent>
+      </template>
+    </BaseDialog>
+    <BaseDialog v-model="editorOpen" guard-changes title="経歴入力" size="DialogLarge">
       <section
         :key="formRevision"
-        ref="formSection"
         class="FormSection"
         aria-label="経歴入力"
       >
         <h3 class="FormSectionTitle">基本</h3>
-        <div v-if="!selected">
+        <div>
           <SelectBoxComponent
             :ref="el => fields.register('CharaId', el, form.CharaId)"
             label="キャラクター"
             required
             :options="characterOptions"
-            :readonly="!canEdit"
+            :readonly="!canEdit || !!groupId || !!selected?.UpdateDate"
             :error="errors.CharaId"
             info-icon-flg
             info-title="キャラクター"
@@ -587,60 +564,10 @@ onMounted(async () => {
           />
         </div>
       </section>
-      <ButtonComponent v-if="canEdit && selectedCharacterId" variant="SecondaryButton" discard @click="addEvent">追加</ButtonComponent>
-      <TableComponent v-if="events.length" :rows="events" :columns="columns" row-key="BiographyId" :hide-meta="hideMeta">
-        <template #cell-Detail="{ row }">
-          <ButtonComponent variant="PrimaryButton ButtonSmall" discard @click="selectRow(row as WorkSettingRow)">詳細</ButtonComponent>
-        </template>
-      </TableComponent>
       <template #actions>
-        <ButtonComponent
-          type="button"
-          variant="CloseButton"
-          @click="close"
-        >
-          <i
-            class="fas fa-times"
-            aria-hidden="true"
-          />
-          閉じる
-        </ButtonComponent>
-        <template v-if="canEdit">
-          <ButtonComponent
-            type="button"
-            variant="ClearButton"
-            @click="clear"
-          >
-            <i
-              class="fas fa-sync"
-              aria-hidden="true"
-            />
-            クリア
-          </ButtonComponent>
-          <ButtonComponent
-            v-if="selected"
-            type="button"
-            variant="DeleteButton"
-            @click="remove"
-          >
-            <i
-              class="fas fa-trash"
-              aria-hidden="true"
-            />
-            削除
-          </ButtonComponent>
-          <ButtonComponent
-            type="button"
-            variant="SaveButton"
-            @click="save"
-          >
-            <i
-              class="fas fa-save"
-              aria-hidden="true"
-            />
-            保存
-          </ButtonComponent>
-        </template>
+        <ButtonComponent variant="CloseButton" @click="editorOpen = false">閉じる</ButtonComponent>
+        <ButtonComponent v-if="canEdit && selected" variant="DeleteButton" @click="remove">削除</ButtonComponent>
+        <ButtonComponent v-if="canEdit" variant="SaveButton" @click="commitEvent">反映</ButtonComponent>
         <ButtonComponent
           type="button"
           variant="SecondaryButton"

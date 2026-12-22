@@ -7,6 +7,8 @@ import { computed, ref, watch } from 'vue';
 import type { BackendRequest } from '../types/backend';
 import type { PageDialogs } from '../composables/usePageDialogs';
 import { reportBackendError, requireSuccess } from '../utils/backend';
+import { notificationMenu } from '../utils/workNavigation';
+import { CONST_VARIABLE } from '../config/Const';
 import { formatShortDate } from '../utils/utilMethod';
 const spinner = useOperationSpinner();
 interface SystemNotification {
@@ -18,7 +20,9 @@ interface SystemNotification {
 interface WorkNotification {
   WorkId: string;
   WorkTitle: string;
-  Count: number;
+  HistoryId: string;
+  FunctionName: string;
+  Operation: string;
 }
 interface NotificationData {
   SystemNotifications: SystemNotification[];
@@ -38,7 +42,7 @@ const data = ref<NotificationData>({
   WorkUpdateNotifications: []
 });
 const systemCount = computed(() => data.value.SystemTotalCnt ?? data.value.SystemNotifications.length);
-const workCount = computed(() => data.value.WorkUpdateTotalCnt ?? data.value.WorkUpdateNotifications.reduce((sum, work) => sum + work.Count, 0));
+const workCount = computed(() => data.value.WorkUpdateTotalCnt ?? data.value.WorkUpdateNotifications.length);
 watch(() => props.modelValue, async open => {
   if (!open) return;
   loaded.value = false;
@@ -76,9 +80,13 @@ async function dismiss(notification: SystemNotification) {
     await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0003', '削除'));
   }
 }
+function screenName(work: WorkNotification) {
+  const menu = notificationMenu(work.FunctionName);
+  return menu === 'MenuHistory' && work.FunctionName ? work.FunctionName : CONST_VARIABLE.WORK_MENUS[menu].label;
+}
 function move(work: WorkNotification) {
   close();
-  emit('move', work.WorkId, 'MenuHistory');
+  emit('move', work.WorkId, notificationMenu(work.FunctionName), work.HistoryId);
 }
 </script>
 
@@ -89,7 +97,7 @@ function move(work: WorkNotification) {
     title="通知"
     title-icon="fas fa-bell"
     icon-color="#f39c12"
-    size="DialogMedium"
+    size="DialogMedium NotificationDialog"
     centered-actions
     @update:model-value="close"
   >
@@ -98,7 +106,7 @@ function move(work: WorkNotification) {
         <i class="fas fa-bullhorn" />
         システムからのお知らせ ({{ systemCount }})
       </div>
-      <div class="NotificationPanelSectionBody">
+      <div class="NotificationPanelSectionBody" role="region" aria-label="システムからのお知らせ" tabindex="0">
         <div
           v-for="notification in data.SystemNotifications"
           :key="notification.NotificationId"
@@ -134,21 +142,22 @@ function move(work: WorkNotification) {
         <i class="fas fa-history" />
         作品の更新 ({{ workCount }})
       </div>
-      <div class="NotificationPanelSectionBody">
+      <div class="NotificationPanelSectionBody" role="region" aria-label="作品の更新" tabindex="0">
         <div
           v-for="work in data.WorkUpdateNotifications"
-          :key="work.WorkId"
+          :key="work.HistoryId"
           class="NotificationPanelItem"
           role="button"
           tabindex="0"
           @click="move(work)"
-          @keydown.enter="move(work)"
+          @keydown.enter.prevent="move(work)"
+          @keydown.space.prevent="move(work)"
         >
           <div class="NotificationPanelItemTitle" :title="work.WorkTitle">
             {{ work.WorkTitle }}
           </div>
-          <span class="NotificationPanelItemCount">
-            {{ work.Count }}
+          <span class="NotificationPanelItemDate">
+            {{ screenName(work) }} · {{ work.Operation }}
           </span>
         </div>
         <div v-if="!workCount" class="NotificationPanelEmpty">

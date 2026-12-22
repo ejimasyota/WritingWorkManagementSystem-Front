@@ -311,7 +311,7 @@ async function logout() {
 
 /** 作品セッション変更後に表示部品を破棄し、同じURLへの移動でも新しい作品を読み直す。 */
 
-async function moveToWork(workId: unknown, menuId?: string) {
+async function moveToWork(workId: unknown, menuId?: string, historyId?: string) {
   if (switchingWork.value) return;
   const menu = resolveWorkMenu(menuId);
   if (!menu) {
@@ -327,7 +327,7 @@ async function moveToWork(workId: unknown, menuId?: string) {
     const finished = await spinner.run(async () => {
       requireSuccess(
         await call.value("/SetCurrentWork.php", "POST", {
-          WorkId: workId,
+          HistoryId: historyId, WorkId: workId,
         }),
         messageFormat("ERROR", "E_0003", "作品セッションの設定"),
       );
@@ -340,6 +340,7 @@ async function moveToWork(workId: unknown, menuId?: string) {
       settingsOpen.value = false;
       await nextTick();
       await navigateTo(workLocation(menu));
+      if (historyId) await refreshBadge();
       return true;
     });
     if (!finished) return;

@@ -6,6 +6,7 @@ export interface SearchScreen {
 export interface SearchQuery {
   Keyword: string;
   MenuIds: string[];
+  CaseSensitive: boolean;
 }
 export interface SearchResult extends Record<string, unknown> {
   MenuId: string;

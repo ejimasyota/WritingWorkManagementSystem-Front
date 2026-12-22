@@ -39,7 +39,6 @@ const selected = ref<WorkSettingRow | null>(null);
 const rows = ref<NarrativeDraftRow[]>([]);
 const snapshot = ref<Record<string, unknown>[]>([]);
 const characters = ref<WorkSettingRow[]>([]);
-const templates = ref<Record<string, unknown>[]>([]);
 const plots = ref<WorkSettingRow[]>([]);
 const plotOptions = computed(() => [{
   value: '',
@@ -154,7 +153,6 @@ async function read(id: unknown = null, name = appliedName.value) {
   if (disposed) return null;
   if (!id) records.value = data.StoryList as WorkSettingRow[];
   characters.value = Array.isArray(data.CharacterList) ? data.CharacterList as WorkSettingRow[] : [];
-  templates.value = Array.isArray(data.TemplateRows) ? data.TemplateRows as Record<string, unknown>[] : [];
   plots.value = Array.isArray(data.PlotList) ? data.PlotList as WorkSettingRow[] : [];
   ready.value = true;
   return data;
@@ -275,7 +273,9 @@ function rowPosition(row: NarrativeDraftRow) {
   return rowPositions.value.get(row.localKey) || 0;
 }
 
+const rowLimit = 9999;
 function addRow() {
+  if (rows.value.length >= rowLimit) return;
   if (!canEdit.value || busy.value) return;
   openRow(null);
 }
@@ -312,6 +312,7 @@ function changeRowField(key: keyof typeof rowForm) {
 }
 
 async function commitRow() {
+  if (!editingRow.value && rows.value.length >= rowLimit) return;
   if (!canEdit.value || busy.value) return;
   const values = rowFields.getValues(rowForm);
   const speaker = values.ActionLine ? undefined : speakerField.value?.getSelection();
@@ -375,7 +376,7 @@ async function dropRow(row: NarrativeDraftRow) {
     await props.dialogs.error(messageFormat('ERROR', 'E_0059'));
     return;
   }
-  rows.value = next;
+  if (await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0019', 'ストーリー')) && !disposed) rows.value = next;
 }
 
 function touchRowStart(event: TouchEvent, row: NarrativeDraftRow) {
@@ -409,16 +410,6 @@ function changeProduction() {
   form.ProductionType = fields.getValue('ProductionType', '0');
   fields.setValue('PlotId', '', 'draft');
   form.PlotId = '';
-}
-
-async function applyTemplate() {
-  if (!canEdit.value || busy.value || selected.value) return;
-  if (!(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0017', 'ストーリー')))) return;
-  rows.value = templates.value.filter(row => String(row.Content || '').trim()).map(row => localRow({
-    ...row,
-    Narrator: row.FreeInput ? row.Narrator : '',
-    NarratorCharaId: ''
-  }));
 }
 
 async function copy(parent: WorkSettingRow) {
@@ -623,6 +614,9 @@ onMounted(async () => {
         </section>
         <section class="FormSection">
           <h3 class="FormSectionTitle">ストーリー行</h3>
+          <span class="TagCountLabel">登録数: {{ rows.length }} / {{ rowLimit }}
+            <InfoIconComponent title="ストーリー行" :message="rowLimit + '行まで登録できます。'" label="登録数の説明" />
+          </span>
 
           <div class="StoryList">
             <template
@@ -675,14 +669,8 @@ onMounted(async () => {
           <ButtonComponent
             type="button"
             variant="PrimaryButton"
-            @click="addRow"
+            :disabled="rows.length >= rowLimit" @click="addRow"
           >行を追加</ButtonComponent>
-          <ButtonComponent
-            v-if="!selected && templates.length"
-            type="button"
-            variant="SecondaryButton"
-            @click="applyTemplate"
-          >テンプレートから作成</ButtonComponent>
         </template>
         <ButtonComponent
           type="button"

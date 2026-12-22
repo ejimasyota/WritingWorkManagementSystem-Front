@@ -5,7 +5,6 @@ const adminEndpoints = new Set([
   '/GetSystemNotificationAdminList.php', '/PostSystemNotification.php',
   '/UpdateSystemNotification.php', '/DeleteSystemNotification.php',
   '/GetEraMasterList.php', '/SaveEraMaster.php', '/DeleteEraMaster.php',
-  '/GetTemplateMasterList.php', '/SaveTemplateMaster.php', '/DeleteTemplateMaster.php',
 ])
 
 export function isPublicEndpoint(endpoint: string) {

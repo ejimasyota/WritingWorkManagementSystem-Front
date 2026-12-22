@@ -81,12 +81,12 @@ onMounted(load);
       :work-title="work?.WorkTitle"
       :role="work ? role : undefined"
     />
-    <SelectBoxComponent
-      :ref="el => fields.register('Screen', el, screen)"
-      label="画面"
-      :options="screenOptions"
-    />
-    <div class="ButtonGroup MarginBottom20">
+    <div class="ImageGallerySearch">
+      <SelectBoxComponent
+        :ref="el => fields.register('Screen', el, screen)"
+        label="画面"
+        :options="screenOptions"
+      />
       <ButtonComponent
         type="button"
         variant="PrimaryButton"

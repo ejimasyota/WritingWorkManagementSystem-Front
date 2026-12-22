@@ -52,7 +52,7 @@ const columns: TableColumn[] = [{
   key: 'Content',
   label: '該当キーワード',
   sortable: true,
-  filterable: true
+  filterable: false
 }, {
   key: 'Action',
   label: '遷移',
@@ -85,6 +85,7 @@ function condition() {
   }
   return {
     Keyword: value,
+    CaseSensitive: fields.getValue('CaseSensitive', false),
     MenuIds: menuIds
   };
 }
@@ -142,7 +143,6 @@ async function replace() {
       }>('/ReplaceKeyword.php', 'POST', {
         ...payload,
         ReplaceWord: word,
-        CaseSensitive: fields.getValue('CaseSensitive', false),
         UpdateDate: access.work.UpdateDate
       }), messageFormat('ERROR', 'E_0003', 'キーワード置換'));
       count = result.Count;
@@ -195,6 +195,7 @@ async function load() {
       keyword.value = saved?.Keyword || '';
       await nextTick();
       fields.setValue('Keyword', keyword.value);
+      fields.setValue('CaseSensitive', saved?.CaseSensitive ?? false);
       for (const screen of screens.value) fields.setValue('Screen:' + screen.MenuId, saved ? saved.MenuIds.includes(screen.MenuId) : true);
       readAll();
       if (saved) await query(saved);
@@ -242,54 +243,60 @@ onMounted(load);
       </div>
       <div class="AccordionBody">
         <div class="KeywordSearchFields">
-          <ToogleComponent
-            v-if="canEdit"
-            :ref="el => fields.register('ReplaceMode',el,false)"
-            label="置換モード"
-            @value-change="changeReplaceMode"
-          />
-          <TextFieldComponent
-            :ref="el => fields.register('Keyword',el,keyword)"
-            label="キーワード"
-            required
-            :maxlength="100"
-            :error="errors.Keyword"
-          />
-          <div v-show="replaceMode">
-            <TextFieldComponent
-              :ref="el => fields.register('ReplaceWord',el,'')"
-              label="置換後文字列"
-              :maxlength="100"
-              :error="errors.ReplaceWord"
+          <section class="FormSection">
+            <h3 class="FormSectionTitle">基本</h3>
+            <ToogleComponent
+              v-if="canEdit"
+              :ref="el => fields.register('ReplaceMode',el,false)"
+              label="置換モード"
+              @value-change="changeReplaceMode"
             />
-            <CheckBoxComponent
+            <ToogleComponent
               :ref="el => fields.register('CaseSensitive',el,false)"
               label="大文字小文字を区別する"
             />
-          </div>
-          <FieldFrame
-            label="対象画面"
-            :error="errors.Screens"
-          >
-            <CheckBoxComponent
-              :ref="el => fields.register('All',el,true)"
-              label="すべて選択"
-              @value-change="selectAll"
+          </section>
+          <section class="FormSection">
+            <h3 class="FormSectionTitle">キーワード</h3>
+            <TextFieldComponent
+              :ref="el => fields.register('Keyword',el,keyword)"
+              label="キーワード"
+              required
+              :maxlength="100"
+              :error="errors.Keyword"
             />
-            <div class="KeywordSearchScreenCheckboxesGrid">
-              <CheckBoxComponent
-                v-for="screen in screens"
-                :key="screen.MenuId"
-                :ref="el => fields.register('Screen:' + screen.MenuId,el,true)"
-                :label="screen.ScreenName"
-                @value-change="readAll"
+            <div v-show="replaceMode">
+              <TextFieldComponent
+                :ref="el => fields.register('ReplaceWord',el,'')"
+                label="置換後文字列"
+                :maxlength="100"
+                :error="errors.ReplaceWord"
               />
             </div>
-          </FieldFrame>
+          </section>
+          <section class="FormSection">
+            <h3 class="FormSectionTitle">対象画面</h3>
+            <p v-if="errors.Screens" role="alert">{{ errors.Screens }}</p>
+              <CheckBoxComponent
+                :ref="el => fields.register('All',el,true)"
+                label="すべて選択"
+                @value-change="selectAll"
+              />
+              <div class="KeywordSearchScreenCheckboxesGrid">
+                <CheckBoxComponent
+                  v-for="screen in screens"
+                  :key="screen.MenuId"
+                  :ref="el => fields.register('Screen:' + screen.MenuId,el,true)"
+                  :label="screen.ScreenName"
+                  @value-change="readAll"
+                />
+              </div>
+          </section>
           <div class="ButtonGroup">
             <ButtonComponent
               type="button"
               variant="PrimaryButton"
+              v-if="!replaceMode"
               @click="search"
             >
               <i

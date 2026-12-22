@@ -55,59 +55,6 @@ const TimeIdOptions = computed(() => [{
   value: String(row.TimeId),
   label: String(row.Title)
 }))]);
-const dragged = ref<string | null>(null);
-const touchTarget = ref<string | null>(null);
-
-function beginDrag(event: DragEvent, row: WorkSettingRow) {
-  if (!canEdit.value) return;
-  dragged.value = String(row.ChapterId);
-  event.dataTransfer?.setData('text/plain', dragged.value);
-}
-
-function touchMove(event: TouchEvent) {
-  const point = event.touches[0];
-  if (!point || !dragged.value) return;
-  event.preventDefault();
-  const element = document.elementFromPoint(point.clientX, point.clientY)?.closest<HTMLElement>('[data-chapter-id]');
-  touchTarget.value = element?.dataset.chapterId || null;
-}
-
-async function drop(target: string | null) {
-  const from = dragged.value;
-  dragged.value = null;
-  touchTarget.value = null;
-  if (!from || !target || from === target || saving.value || !canEdit.value) return;
-  const source = rows.value.find(row => String(row.ChapterId) === from);
-  const destination = rows.value.find(row => String(row.ChapterId) === target);
-  if (!source || !destination) return;
-  if (source.TimeId && destination.TimeId) {
-    await props.dialogs.error(messageFormat('ERROR', 'E_0056'));
-    return;
-  }
-  if (!(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0016')))) return;
-  const reordered = [...rows.value];
-  const index = reordered.indexOf(source);
-  reordered.splice(index, 1);
-  reordered.splice(reordered.indexOf(destination) + (index < rows.value.indexOf(destination) ? 1 : 0), 0, source);
-  saving.value = true;
-  try {
-    await spinner.run(async () => {
-      if (!(await verifyAccess()) || disposed) return;
-      requireSuccess(await props.request('/UpdateChapterOrder.php', 'POST', {
-        OrderList: reordered.map((row, index) => ({
-          ChapterId: row.ChapterId,
-          IndexNum: index + 1,
-          UpdateDate: row.UpdateDate
-        }))
-      }), messageFormat('ERROR', 'E_0003', '並び順の更新'));
-    });
-  } catch (error) {
-    if (!disposed) await reportBackendError(props.dialogs, error, messageFormat('ERROR', 'E_0004', '並び順の更新'));
-  } finally {
-    saving.value = false;
-  }
-  if (!disposed) await load();
-}
 /** 初期化と保存直前の権限確認は、この画面の作品IDに照合する。 */
 
 
@@ -177,7 +124,7 @@ function clear() {
   related.value = [];
   selected.value = null;
   Object.assign(form, {
-    "IndexNum": "",
+    IndexNum: String(rows.value.reduce((max, row) => Math.max(max, Number(row.IndexNum) || 0), 0) + 1),
     "ChapterName": "",
     "Description": "",
     "TimeId": ""
@@ -301,12 +248,9 @@ onMounted(async () => {
       <div
         v-for="(row,index) in rows"
         :key="String(row.ChapterId)"
-        class="TimelineItem ChapterNode SortableCard"
-        :class="[index % 2 === 0 ? 'TimelineLeft' : 'TimelineRight', {DropTarget:touchTarget === String(row.ChapterId)}]"
-        :data-chapter-id="String(row.ChapterId)"
+        class="TimelineItem ChapterNode"
+        :class="index % 2 === 0 ? 'TimelineLeft' : 'TimelineRight'"
         @click="selectRow(row)"
-        @dragover.prevent
-        @drop.prevent="drop(String(row.ChapterId))"
       >
         <div class="TimelineContent">
           <div class="ChapterCardHeaderRow">
@@ -315,26 +259,6 @@ onMounted(async () => {
               class="TimelineTitle"
               :title="String(row.ChapterName)"
             >{{ row.ChapterName }}</span>
-            <ButtonComponent
-              v-if="canEdit"
-              unstyled
-              type="button"
-              class="DragHandle"
-              title="並び替え"
-              aria-label="並び替え"
-              draggable="true"
-              @click.stop
-              @dragstart="beginDrag($event,row)"
-              @dragend="dragged = null"
-              @touchstart.stop="dragged = String(row.ChapterId)"
-              @touchmove="touchMove"
-              @touchend="drop(touchTarget)"
-            >
-              <i
-                class="fa-solid fa-hand"
-                aria-hidden="true"
-              />
-            </ButtonComponent>
           </div>
           <div class="ChapterCardSection">
             <div class="ChapterCardSectionLabel">概要</div>

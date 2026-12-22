@@ -39,7 +39,6 @@ const selected = ref<WorkSettingRow | null>(null);
 const rows = ref<NarrativeDraftRow[]>([]);
 const snapshot = ref<Record<string, unknown>[]>([]);
 const characters = ref<WorkSettingRow[]>([]);
-const templates = ref<Record<string, unknown>[]>([]);
 const errors = ref<Record<string, string>>({});
 const revision = ref(0);
 const form = reactive({
@@ -137,7 +136,6 @@ async function read(id: unknown = null, name = appliedName.value) {
   if (disposed) return null;
   if (!id) records.value = data.PlotList as WorkSettingRow[];
   characters.value = Array.isArray(data.CharacterList) ? data.CharacterList as WorkSettingRow[] : [];
-  templates.value = Array.isArray(data.TemplateRows) ? data.TemplateRows as Record<string, unknown>[] : [];
   ready.value = true;
   return data;
 }
@@ -235,8 +233,7 @@ async function openDetail(row: WorkSettingRow) {
 function close() {
   if (busy.value) return;
   opened.value = false;
-  clear();
-  emit('close');
+  if (!props.detailId) clear();
 }
 
 /** 行の編集はローカルのコピーを使い、「反映」で初めて親の一覧へ戻す。 */
@@ -253,12 +250,19 @@ function rowPosition(row: NarrativeDraftRow) {
   return rowPositions.value.get(row.localKey) || 0;
 }
 
-function addRow() {
+const rowLimit = 50;
+const groups = [1, 2, 3, 4];
+const groupNames = ['', '起', '承', '転', '結'];
+function groupCount(group: number) {
+  return rows.value.filter(row => Number(row.StructureType) === group).length;
+}
+function addRow(group: number) {
+  if (groupCount(group) >= rowLimit) return;
   if (!canEdit.value || busy.value) return;
-  openRow(null);
+  openRow(null, group);
 }
 
-function openRow(row: NarrativeDraftRow | null) {
+function openRow(row: NarrativeDraftRow | null, group = 0) {
   if (busy.value) return;
   editingRow.value = row ? {
     ...row
@@ -266,13 +270,13 @@ function openRow(row: NarrativeDraftRow | null) {
   Object.assign(rowForm, {
     IndexNum: '1',
     Content: '',
-    StructureType: '0'
+    StructureType: String(group)
   });
   if (row) {
     Object.assign(rowForm, Object.fromEntries(Object.keys(rowForm).map(key => [key, row[key] ?? rowForm[key as keyof typeof rowForm]])), {
       IndexNum: String(rowPosition(row))
     });
-  } else rowForm.IndexNum = String(1);
+  } else rowForm.IndexNum = String(groupCount(group) + 1);
   rowErrors.value = {};
   rowFields.setValues(rowForm);
   rowRevision.value++;
@@ -293,6 +297,10 @@ async function commitRow() {
   if (!/^\d+$/.test(values.IndexNum) || Number(values.IndexNum) < 1) rowErrors.value.IndexNum = messageFormat('ERROR', 'E_0001', '並び順');
   if (!values.Content.trim()) rowErrors.value.Content = messageFormat('ERROR', 'E_0001', '内容');
   if (!['1', '2', '3', '4'].includes(String(values.StructureType))) rowErrors.value.StructureType = messageFormat('ERROR', 'E_0001', '起承転結');
+  const group = Number(values.StructureType);
+  if (Number(editingRow.value?.StructureType) !== group && groupCount(group) >= rowLimit) {
+    rowErrors.value.StructureType = '各区分は50行まで登録できます。';
+  }
   const first = Object.keys(rowErrors.value)[0];
   if (first) {
     await nextTick();
@@ -339,7 +347,7 @@ async function dropRow(row: NarrativeDraftRow) {
     await props.dialogs.error(messageFormat('ERROR', 'E_0059'));
     return;
   }
-  rows.value = next;
+  if (await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0019', 'プロット')) && !disposed) rows.value = next;
 }
 
 function touchRowStart(event: TouchEvent, row: NarrativeDraftRow) {
@@ -367,14 +375,6 @@ function touchRowEnd() {
 
 function changeProduction() {
   form.ProductionType = fields.getValue('ProductionType', '0');
-}
-
-async function applyTemplate() {
-  if (!canEdit.value || busy.value || selected.value) return;
-  if (!(await props.dialogs.confirm(messageFormat('CONFIRM', 'C_0017', 'プロット')))) return;
-  rows.value = templates.value.filter(row => String(row.Content || '').trim() && Number(row.StructureType) >= 1 && Number(row.StructureType) <= 4).sort((a, b) => Number(a.StructureType) - Number(b.StructureType) || Number(a.IndexNum) - Number(b.IndexNum)).map(row => localRow({
-    ...row
-  }));
 }
 
 async function copy(parent: WorkSettingRow) {
@@ -548,6 +548,7 @@ onMounted(async () => {
       size="DialogLarge"
       section-navigation
       @close="close"
+      @after-leave="emit('close')"
     >
       <div :key="revision">
         <section class="FormSection">
@@ -575,7 +576,7 @@ onMounted(async () => {
 
           <div class="StoryList">
             <div
-              v-for="group in [1,2,3,4,0].filter(value=>rows.some(item=>Number(item.StructureType)===value))"
+              v-for="group in groupCount(0) ? [...groups, 0] : groups"
               :key="group"
               class="PlotSection"
             >
@@ -583,7 +584,12 @@ onMounted(async () => {
                 <span
                   class="PlotBadge"
                   :class="['','ki','sho','ten','ketsu'][group]"
-                >{{ group ? ['','起','承','転','結'][group] : messageFormat('INFO','I_0072') }}</span>
+                >{{ group ? groupNames[group] : messageFormat('INFO','I_0072') }}</span>
+                <span v-if="group" class="TagCountLabel">登録数: {{ groupCount(group) }} / {{ rowLimit }}
+                  <InfoIconComponent title="プロット行" message="起・承・転・結はそれぞれ50行まで登録できます。" label="登録数の説明" />
+                </span>
+                <ButtonComponent v-if="group && canEdit" type="button" variant="PrimaryButton"
+                  :disabled="groupCount(group) >= rowLimit" @click="addRow(group)">行を追加</ButtonComponent>
               </div>
               <template
                 v-for="row in rows.filter(item=>Number(item.StructureType)===group)"
@@ -627,19 +633,6 @@ onMounted(async () => {
           </div>
         </section>
       </div>
-      <template v-if="canEdit" #body-actions>
-        <ButtonComponent
-          type="button"
-          variant="PrimaryButton"
-          @click="addRow"
-        >行を追加</ButtonComponent>
-        <ButtonComponent
-          v-if="!selected && templates.length"
-          type="button"
-          variant="SecondaryButton"
-          @click="applyTemplate"
-        >テンプレートから作成</ButtonComponent>
-      </template>
       <template #actions>
         <ButtonComponent
           type="button"
@@ -685,7 +678,10 @@ onMounted(async () => {
         <SelectBoxComponent
           :ref="el=>rowFields.register('StructureType',el,rowForm.StructureType)"
           label="起承転結"
-          :options="[{value:'0',label:''},{value:'1',label:'起'},{value:'2',label:'承'},{value:'3',label:'転'},{value:'4',label:'結'}]"
+          :options="[{value:'0',label:''}, ...groups.map(group => ({
+            value: String(group), label: groupNames[group]!,
+            disabled: Number(editingRow?.StructureType) !== group && groupCount(group) >= rowLimit
+          }))]"
           :readonly="!canEdit"
           :error="rowErrors.StructureType"
           @value-change="changeRowField('StructureType')"

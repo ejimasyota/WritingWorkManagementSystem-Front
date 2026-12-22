@@ -248,53 +248,6 @@ const rawColumns = {
       sortable: true,
     },
   ],
-  TemplateMasterColumns: [
-    {
-      key: "Edit",
-      label: "編集",
-      filterable: false,
-      sortable: false,
-      style: "width:70px",
-    },
-    {
-      key: "DivisionLabel",
-      label: "区分",
-      filterable: true,
-      sortable: true,
-    },
-    {
-      key: "GenreLabel",
-      label: "ジャンル",
-      filterable: true,
-      sortable: true,
-    },
-    {
-      key: "RegistDate",
-      label: "登録年月日",
-      filterable: false,
-      sortable: true,
-      style: "min-width:310px",
-    },
-    {
-      key: "UpdateDate",
-      label: "更新年月日",
-      filterable: false,
-      sortable: true,
-      style: "min-width:310px",
-    },
-    {
-      key: "RegistUser",
-      label: "登録者",
-      filterable: true,
-      sortable: true,
-    },
-    {
-      key: "UpdateUser",
-      label: "更新者",
-      filterable: true,
-      sortable: true,
-    },
-  ],
 };
 
 const inputFields = useInputFields();
@@ -317,8 +270,6 @@ const form = reactive({
   endYear: "",
 });
 const errors = ref<Record<string, string>>({});
-const templateOpen = ref(false);
-const editingTemplate = ref<TableRow | null>(null);
 const table = ref<{
   reset: () => void;
 }>();
@@ -337,19 +288,7 @@ async function load() {
         await props.request<unknown>(menu.value.api),
         messageFormat("ERROR", "E_0003", menu.value.title + "の取得"),
       );
-      rows.value = normalizeMainList(props.menuId, data).map((row) =>
-        props.menuId === "MenuTemplateMaster"
-          ? {
-              ...row,
-              DivisionLabel:
-                Number(row.DivisionType) === 2 ? "プロット" : "ストーリー",
-              GenreLabel: getUtilPulldownLabel(
-                CONST_VARIABLE.PULLDOWN_TYPE.TYPE_GENRE,
-                row.Genre,
-              ),
-            }
-          : row,
-      );
+      rows.value = normalizeMainList(props.menuId, data);
       table.value?.reset();
       return true;
     });
@@ -616,10 +555,6 @@ async function remove() {
     );
   }
 }
-function openTemplate(row: TableRow | null = null) {
-  editingTemplate.value = row;
-  templateOpen.value = true;
-}
 onMounted(load);
 /** 作品一覧管理APIだけが Data.WorkList を返すため、既存の形式差を吸収する。 */
 function normalizeMainList(
@@ -762,19 +697,6 @@ function mainColumns(menuId: MainMenuId): TableColumn[] {
       </ButtonComponent>
     </template>
     </BaseDialog>
-    <div
-      v-if="menuId === CONST_VARIABLE.MENU_ID.TEMPLATE_MASTER"
-      class="MarginBottom20"
-    >
-      <ButtonComponent
-        type="button"
-        variant="SuccessButton"
-        @click="openTemplate()"
-      >
-        <i class="fas fa-plus" />
-        追加
-      </ButtonComponent>
-    </div>
     <TableComponent
       ref="table"
       :rows="rows"
@@ -837,23 +759,6 @@ function mainColumns(menuId: MainMenuId): TableColumn[] {
           </ButtonComponent>
         </div>
       </template>
-      <template #cell-Edit="{ row }">
-        <ButtonComponent
-          type="button"
-          variant="PrimaryButton ButtonSmall"
-          @click.stop="openTemplate(row)"
-        >
-          <i class="fas fa-edit" />
-        </ButtonComponent>
-      </template>
     </TableComponent>
-    <TemplateMasterDialog
-      v-model="templateOpen"
-      :template="editingTemplate"
-      :templates="rows"
-      :request="request"
-      :dialogs="dialogs"
-      @changed="load"
-    />
   </div>
 </template>

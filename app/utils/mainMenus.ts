@@ -6,7 +6,6 @@ export const mainMenus = {
   MenuAdminList: { title: '管理者一覧', icon: 'fa-user-shield', api: '/GetAdminList.php', key: 'UserId', columns: 'AdminColumns', admin: true },
   MenuSystemNotificationAdmin: { title: 'システム通知管理', icon: 'fa-bullhorn', api: '/GetSystemNotificationAdminList.php', key: 'NotificationId', columns: 'SysNotiColumns', admin: true },
   MenuEraMaster: { title: '元号マスタ', icon: 'fa-calendar-alt', api: '/GetEraMasterList.php', key: 'EraMasterId', columns: 'EraMasterColumns', admin: true },
-  MenuTemplateMaster: { title: 'テンプレートマスタ', icon: 'fa-file-lines', api: '/GetTemplateMasterList.php', key: 'TemplateId', columns: 'TemplateMasterColumns', admin: true },
   MenuProjectManagement: { title: '作品一覧管理', icon: 'fa-cogs', api: '/GetAllWorkList.php', key: 'WorkId', columns: 'WorkColumns', admin: true },
 } as const
 

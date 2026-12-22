@@ -125,6 +125,38 @@ function requestFor(extra,writes=[]) {return async(url,method,payload)=>{
   view.close();
 }
 {
+  const writes=[];
+  const request=requestFor({'/GetBiographyList.php':[], '/GetCharacterList.php':[{CharaId:'a',CharaName:'人物',BirthDate:'2000年'}]},writes);
+  const view=mount('BiographyList',{request,dialogs,isAdmin:false});await settle();
+  await click(view.buttons('SuccessButton')[0]);
+  const table=()=>view.find('TableComponent',p=>p.rowKey==='BiographyId');
+  assert.equal(table().props.rows.length,0);
+  for(const year of [2000,2005]){
+    await click(view.buttons('SecondaryButton').at(-1));
+    const character=view.find('SelectBoxComponent',p=>p.label==='キャラクター');
+    set(character,'a');character.emit('value-change');
+    const date=view.field('年月日');set(date,year+'年');date.emit('value-change');await settle();
+    assert.equal(get(view.field('年齢')),String(year-2000));
+    set(view.field('内容'),'行'+year);
+    await click(view.buttons('SaveButton').at(-1));
+  }
+  assert.equal(table().props.rows.length,2);
+  await click(view.buttons('PrimaryButton ButtonSmall')[0]);
+  assert.equal(get(view.field('内容')),'行2000');
+  set(view.field('内容'),'変更');await click(view.buttons('SaveButton').at(-1));
+  assert.equal(writes.length,0);
+  await click(view.buttons('SaveButton')[0]);
+  assert.equal(writes.length,1);assert.equal(writes[0].url,'/SaveBiography.php');
+  assert.deepEqual(writes[0].payload.Rows.map(row=>row.Content),['変更','行2005']);view.close();
+}
+{
+  const request=requestFor({'/GetChapterList.php':{ChapterList:[{ChapterId:1,IndexNum:7},{ChapterId:2,IndexNum:2}],TimelineList:[],CharacterList:[]}});
+  const view=mount('ChapterSetting',{request,dialogs,isAdmin:false});await settle();
+  await click(view.buttons('SuccessButton')[0]);
+  assert.equal(get(view.field('並び順')),'8');
+  assert.ok(!view.nodes().some(el=>el.props.draggable));view.close();
+}
+{
   const biography=[1,1,2].map((id,i)=>({CharaId:id,CharaName:'人物'+id,BiographyId:i+1,Content:'経歴'+i,UpdateDate:'v1'}));
   const view=mount('BiographyList',{request:requestFor({'/GetBiographyList.php':biography,'/GetCharacterList.php':[]}),dialogs,isAdmin:false});
   await settle();assert.equal(view.find('TableComponent',p=>p.rowKey==='CharaId').props.rows.length,2);
@@ -187,6 +219,45 @@ function requestFor(extra,writes=[]) {return async(url,method,payload)=>{
   await click(view.buttons('SaveButton').at(-1));assert.equal(writes.length,0);assert.equal(table().props.rows[0].Content,'詳細変更');
   await click(view.buttons('SaveButton')[0]);assert.equal(writes.length,1);assert.equal(writes[0].url,'/SaveTimeline.php');assert.equal(writes[0].payload.Details[0].Content,'詳細変更');assert.deepEqual(writes[0].payload.DetailsSnapshot,[{TimeEventId:2,UpdateDate:'child-v1'}]);view.close();
 }
+// 編集権限の有無で非表示になる操作と、参照時も残る操作を区別する。
+for (const [isAdmin, IsCreator] of [[true,false],[false,true],[false,false]]) {
+  const editable = isAdmin || IsCreator;
+  const read = requestFor({
+    '/GetSearchScreens.php': [{ MenuId:'MenuTerm', ScreenName:'作中用語' }],
+    '/RelationMaster.php?WorkId=work': [{ RelationMasterId:1, Basic:false }],
+    '/GetStoryList.php': { StoryList:[{StoryId:1}], StoryRowList:[] },
+    '/GetPlotList.php': { PlotList:[{PlotId:1}], PlotRowList:[] }
+  });
+  const request = async url => url === '/GetUserPermission.php' ? ok({IsCreator}) : read(url);
+  const props = { request, dialogs, isAdmin };
+  const search = mount('KeywordSearch', props);
+  await settle();
+  const toggles = search.all().filter(c => c.type.__name === 'ToogleComponent');
+  assert.ok(toggles.some(c => c.props.label === '大文字小文字を区別する'));
+  const mode = toggles.find(c => c.props.label === '置換モード');
+  assert.equal(!!mode, editable);
+  assert.equal(search.buttons('DangerButton').length, 0);
+  if (mode) {
+    set(mode,true);
+    mode.emit('value-change');
+    await settle();
+    assert.equal(search.buttons('DangerButton').length, 1);
+    assert.equal(search.buttons('PrimaryButton').length, 0);
+  }
+  search.close();
+  const master = mount('RelationMasterSetting', props);
+  await settle();
+  assert.equal(master.buttons('SuccessButton').length, Number(editable));
+  assert.equal(master.find('TableComponent').props.columns.some(c => c.key === 'Detail'), editable);
+  master.close();
+  for (const name of ['StoryCreation','PlotCreation']) {
+    const view = mount(name, props);
+    await settle();
+    assert.equal(view.buttons('PrimaryButton ButtonSmall').length, 1, name + ' 詳細');
+    assert.equal(view.buttons('SecondaryButton ButtonSmall').length, Number(editable), name + ' コピー');
+    view.close();
+  }
+}
 // 前回修正した検索アコーディオンと担当者ラベルも統合後のソースで確認する。
 {
   const request=requestFor({'/GetSearchScreens.php':[{MenuId:'MenuTerm',ScreenName:'作中用語'}]});
@@ -201,7 +272,7 @@ function requestFor(extra,writes=[]) {return async(url,method,payload)=>{
   const folder={WbsId:1,WbsName:'制作',StartDate:'2026-01-01',EndDate:'2026-12-31',UpdateDate:'folder-v1'};
   const task={TaskId:2,TaskName:'執筆',StartDate:'2026-01-01',EndDate:'2026-02-01',Progress:10,AssigneeIds:['user'],UpdateDate:'task-v1'};
   const view=mount('Wbs',{request:requestFor({'/GetWbsTaskList.php':{WbsList:[folder],SelectedWbs:folder,TaskList:[task],AssigneeList:[{UserId:'user'}],ParentList:[],CanEdit:true,LoginUserId:'user'}}),dialogs,isAdmin:false});
-  await settle();view.find('TableComponent').emit('row-click',task);await settle();
+  await settle();view.find('TableComponent',p=>p.rowKey==='TaskId').emit('row-click',task);await settle();
   assert.equal(view.all().filter(item=>item.type.__name==='FieldFrame'&&item.props.label==='担当者').length,1);
   assert.equal(view.find('RelatedItemsEditor',props=>props.label==='担当者').props.required,true);view.close();
 }
@@ -211,11 +282,13 @@ for(const [kind,label] of [['Story','ストーリー'],['Plot','プロット'],[
   const child={[kind+'RowId']:2,Content:'保存済みの行',StructureType:1,UpdateDate:'child-v1'};
   const api=requestFor({});let fail=false;
   const request=async(url,method,payload)=>{
-    if(url.startsWith('/Get'+kind+'List.php'))return ok({PlotList:[],[kind+'List']:[parent],['Selected'+kind]:url.includes('?')?parent:null,[kind+'RowList']:url.includes('?')?[child]:[],CharacterList:[],SerifList:[],TemplateRows:[{IndexNum:1,StructureType:1,Content:'雛形'}]});
+    if(url.startsWith('/Get'+kind+'List.php'))return ok({PlotList:[],[kind+'List']:[parent],['Selected'+kind]:url.includes('?')?parent:null,[kind+'RowList']:url.includes('?')?[child]:[],CharacterList:[],SerifList:[]});
     if(url.startsWith('/Save')){writes.push({url,payload});return fail?{Success:false,Message:'競合'}:ok({[kind+'Id']:1,UpdateDate:'parent-v1'});}
     return api(url,method,payload);
   };
-  const view=mount(kind==='Exchange'?'ExchangeSetting':kind+'Creation',{request,dialogs,isAdmin:false});await settle();
+  let allowDrop=false;
+  const rowDialogs={...dialogs,confirm:async message=>!message.includes('並び順を変更') || allowDrop};
+  const view=mount(kind==='Exchange'?'ExchangeSetting':kind+'Creation',{request,dialogs:rowDialogs,isAdmin:false});await settle();
   const metadata=view.find('TableComponent').props.columns.filter(column=>column.meta);
   assert.deepEqual(metadata.map(column=>column.key),['RegistDate','RowUpdateDate','RegistUser','RowUpdateUser']);
   const preview=mount('TableComponent',{columns:metadata,rows:[{id:1,RegistUser:'作成者',RowUpdateUser:'行更新者',UpdateUser:'親更新者'}]});
@@ -240,6 +313,12 @@ for(const [kind,label] of [['Story','ストーリー'],['Plot','プロット'],[
   set(view.find('TextAreaComponent',p=>p.label==='内容'),'二番目の行');set(view.field('並び順'),'2');await commit();assert.equal(cards().length,2);
   const handle=view.nodes(cards()[0]).find(el=>el.tag==='button'&&el.props.class==='StoryDragHandle');
   handle.props.onDragstart({dataTransfer:{setData(){}},preventDefault(){}});await settle();cards()[1].props.onDrop({preventDefault(){}});await settle();
+  if(kind!=='Exchange'){
+    assert.ok(text(cards()[0]).includes('最初の行'),'確認を取り消すと順序を維持');
+    allowDrop=true;
+    handle.props.onDragstart({dataTransfer:{setData(){}},preventDefault(){}});await settle();
+    cards()[1].props.onDrop({preventDefault(){}});await settle();
+  }
   assert.ok(text(cards()[0]).includes('二番目の行'),'ドラッグで順序を変更');
   await editCard(1);set(view.field('並び順'),'1');await commit();assert.ok(text(cards()[0]).includes('最初の行'),'番号で順序を変更');
   await editCard(0);set(view.find('TextAreaComponent',p=>p.label==='内容'),'破棄する編集');await click(view.buttons('CloseButton').at(-1));assert.ok(text(cards()[0]).includes('最初の行'),'閉じた編集は反映しない');
@@ -328,7 +407,7 @@ for (const [screen,kind,id,label] of [
  await click(view.buttons('SuccessButton')[0]);
  const nameField=view.all().find(item=>item.type.__name==='TextFieldComponent'&&item.props.label===label);
  assert.ok(nameField,screen+' name '+label);set(nameField,'保存した名称');
- if(screen==='ChapterSetting')set(view.field('並び順'),'1');
+ if(screen==='ChapterSetting')assert.equal(get(view.field('並び順')),'1');
  if(screen==='ReviewSetting')set(view.find('SelectBoxComponent',p=>p.label==='評価'),'1');
  if(screen==='CalendarSetting'){assert.ok(view.find('ToogleComponent',p=>p.label==='実元号を使用'));set(view.field('開始年'),'2000年');set(view.field('終了年'),'2001年');}
  await click(view.buttons('SaveButton')[0]);assert.equal(writes.length,1,screen+' first save '+JSON.stringify(problems));
@@ -343,6 +422,7 @@ for (const [screen,kind,id,label] of [
 {
  const writes=[];const row={SerifId:1,Content:'セリフ',Monologue:true,UpdateDate:'serif-v1'};
  const view=mount('SerifSetting',{request:requestFor({'/GetSerifList.php':{SerifList:[row],CharacterList:[]}},writes),dialogs,isAdmin:false});await settle();await click(view.buttons('PrimaryButton ButtonSmall')[0]);
+ assert.deepEqual(view.nodes().filter(el=>el.tag==="section" && el.props.class==="FormSection").map(el=>el.props["aria-label"]),["基本","発言者","内容"]);
  set(view.find('CheckBoxComponent',p=>p.label==='回想内のセリフとして扱う'),true);
  const monologue=view.find('CheckBoxComponent',p=>p.label==='モノローグ');assert.equal(get(monologue),true);set(monologue,false);await click(view.buttons('SaveButton')[0]);assert.equal(writes[0].payload.Flashback,true);assert.equal(writes[0].payload.Monologue,false);assert.equal(writes[0].payload.UpdateDate,'serif-v1');view.close();
 }
@@ -383,8 +463,14 @@ for (const [screen,kind,id,label] of [
  set(report,'Story');report.emit('value-change');await settle();
  assert.equal(view.all().filter(i=>i.type.__name==='CheckBoxComponent').length,2);
  assert.equal(view.all().some(c=>c.props.modelValue && c.props.guardChanges),false,'出力設定は変更破棄確認の対象外');
- const story=view.find('SelectBoxComponent',p=>p.label==='ストーリー');assert.equal(story.props.hideListButton,false);set(story,'1');await click(view.buttons('SuccessButton')[0]);assert.equal(payload.ReportType,'Story');assert.equal(payload.StoryId,'1');
- set(report,'Plot');report.emit('value-change');await settle();const plot=view.find('SelectBoxComponent',p=>p.label==='プロット');assert.equal(plot.props.hideListButton,false);set(plot,'2');await click(view.buttons('SuccessButton')[0]);assert.equal(payload.PlotId,'2');
+ const story=view.find('SelectBoxComponent',p=>p.label==='ストーリー');assert.equal(story.props.hideListButton,false);
+ assert.equal(story.props.required,true);
+ await click(view.buttons('SuccessButton')[0]);assert.equal(payload,undefined);assert.ok(story.props.error);
+ set(story,'1');await click(view.buttons('SuccessButton')[0]);assert.equal(payload.ReportType,'Story');assert.equal(payload.StoryId,'1');
+ set(report,'Plot');report.emit('value-change');await settle();const plot=view.find('SelectBoxComponent',p=>p.label==='プロット');assert.equal(plot.props.hideListButton,false);
+ assert.equal(plot.props.required,true);
+ await click(view.buttons('SuccessButton')[0]);assert.equal(payload.ReportType,'Story');assert.ok(plot.props.error);
+ set(plot,'2');await click(view.buttons('SuccessButton')[0]);assert.equal(payload.PlotId,'2');
  view.close();
 }
 // 読み取り専用の選択値は非活性selectではなく、コピー可能なreadonly入力で表示する。
@@ -471,7 +557,7 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  await click(view.buttons('SuccessButton')[0]);
  assert.equal(payload.Version,'v1');
  assert.deepEqual(payload.Orders.map(r=>[r.Id,r.DisplayOrder]),[['A',1],['C',2],['B',null]]);
- assert.equal(view.buttons('SuccessButton')[0].props.disabled,true);
+ assert.equal(view.buttons('SuccessButton')[0].props.disabled,false);
  view.close();
 }
 
@@ -506,6 +592,11 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
 
 // 相関図の区分切替と、図を開いたままのマスタ再読込。
 {
+ const { navigation } = await modules({navigation:'app/utils/workNavigation.ts'});
+ assert.equal(navigation.notificationMenu('経歴設定'),'MenuBiography');
+ assert.equal(navigation.notificationMenu('年表詳細'),'MenuTimeline');
+ assert.equal(navigation.notificationMenu('プロット作成'),'MenuPlot');
+ assert.equal(navigation.notificationMenu('旧画面'),'MenuHistory');
  const { diagram } = await modules({diagram:'app/utils/relationMermaid.ts'});
  const group = {ObjType:2, x:0,y:0,width:20,height:20};
  const source = diagram.relationMermaid([
@@ -555,7 +646,7 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  grid.props.onPointermove(mouse);
  assert.deepEqual([area.scrollLeft,area.scrollTop],[70,220]);
  await settle();
- assert.equal(view.buttons('PrimaryButton')[0].props.disabled,true);
+ assert.equal(view.buttons('PrimaryButton')[0].props.disabled,false);
  const description=view.field('説明');
  assert.equal(description.props.textAreaFlg,true);
  await click(view.buttons('SecondaryButton ButtonSmall')[0]);await settle();
@@ -570,7 +661,7 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  assert.equal(saved.Operation,'diagram');
  assert.equal(saved.RelationMapName,'最新');
  assert.equal(saved.Description,'一行目\n二行目');
- assert.equal(view.buttons('PrimaryButton')[0].props.disabled,true);
+ assert.equal(view.buttons('PrimaryButton')[0].props.disabled,false);
  set(name,'変更中');name.emit('value-change');await settle();
  await click(view.buttons('DeleteButton')[0]);await settle();
  assert.match(warning,/最新.*未保存/);
@@ -611,7 +702,7 @@ assert.equal(states.get('BackendOperations').value,0,'画面を閉じた後に�
  assert.deepEqual(groups(view).flatMap(group=>group.ids),['MenuWorkManagement','MenuSystemNotificationList']);view.close();
  view=mount('UtilLayout',{menuType:'main',session:{IsAdmin:true}});await settle();
  assert.deepEqual(groups(view).map(group=>group.label),['管理','システム','ユーザー管理','マスタ管理']);
- assert.equal(groups(view)[0].ids.length,3);assert.equal(groups(view)[2].ids.length,2);assert.equal(groups(view)[3].ids.length,2);view.close();
+ assert.equal(groups(view)[0].ids.length,3);assert.equal(groups(view)[2].ids.length,2);assert.equal(groups(view)[3].ids.length,1);view.close();
  view=mount('UtilLayout',{menuType:'work'});await settle();
  assert.deepEqual(groups(view).map(group=>group.label),['設定管理','執筆管理','制作管理']);
  assert.deepEqual(groups(view).map(group=>group.ids.length),[18,10,5]);

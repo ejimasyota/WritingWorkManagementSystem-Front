@@ -130,7 +130,7 @@ watch(() => [props.modelValue, props.workId] as const, async ([open]) => {
     all: true
   });
   for (const item of items) inputFields.setValue('item:' + item.key, true);
-  if (props.showItems && props.workId && props.request) {
+  if (props.showItems !== false && props.workId && props.request) {
     try {
       const request = props.request;
       const data = requireSuccess(await spinner.run(() => request<{
@@ -165,12 +165,13 @@ function close() {
 
 function submit() {
   if (report.value === 'Document') readItems();
-  if (props.showItems && report.value !== 'Document') {
+  if (props.showItems !== false && report.value !== 'Document') {
     const key = report.value === 'Story' ? 'StoryId' : 'PlotId';
     const value = inputFields.getValue(key, '');
     const candidates = report.value === 'Story' ? stories.value : plots.value;
     if (!optionsReady.value || !value || !candidates.some(item => String(item[key]) === String(value))) {
       error.value = messageFormat('ERROR', 'E_0091');
+      inputFields.focus(key);
       return;
     }
   }
@@ -256,6 +257,9 @@ function submit() {
         v-if="report === 'Story'"
         :ref="el=>inputFields.register('StoryId',el,'')"
         label="ストーリー"
+        required
+        :error="error"
+        @value-change="error = ''"
         :hide-list-button="false"
         :options="[{value:'',label:''},...stories.map(item=>({value:String(item.StoryId),label:String(item.StoryName)}))]"
        />
@@ -263,6 +267,9 @@ function submit() {
         v-if="report === 'Plot'"
         :ref="el=>inputFields.register('PlotId',el,'')"
         label="プロット"
+        required
+        :error="error"
+        @value-change="error = ''"
         :hide-list-button="false"
         :options="[{value:'',label:''},...plots.map(item=>({value:String(item.PlotId),label:String(item.PlotName)}))]"
        />

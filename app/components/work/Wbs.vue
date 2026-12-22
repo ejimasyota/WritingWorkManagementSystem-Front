@@ -714,7 +714,7 @@ onMounted(() => load(null, true));
           出力
         </ButtonComponent>
         <ButtonComponent v-if="canEdit && selected.WbsId" variant="DeleteButton" @click="removeInfo">削除</ButtonComponent>
-        <ButtonComponent v-if="canSave" variant="SaveButton" :disabled="busy || (!canEdit && !dirtyTasks)" @click="saveInfo">保存</ButtonComponent>
+        <ButtonComponent v-if="canSave" variant="SaveButton" :disabled="busy" @click="saveInfo">保存</ButtonComponent>
       </template>
     </BaseDialog>
     <BaseDialog guard-changes

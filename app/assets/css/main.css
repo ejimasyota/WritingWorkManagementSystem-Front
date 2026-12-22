@@ -583,11 +583,28 @@ body.HideMetaColumns .DataTable .MetaCol {
   display: none;
 }
 
-/* 3-3. 通知パネル（DialogContent 内） */
+/* 通知の見出しとフッターを残し、件数が多い一覧だけをスクロールする。 */
+.NotificationDialog > .DialogContent { overflow: hidden; }
 .NotificationPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 62vh;
+  max-height: 62dvh;
   padding: 4px 0;
 }
+.NotificationPanelSectionBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.NotificationPanelSectionBody:has(> :only-child) { flex-shrink: 0; }
+.NotificationPanelSectionBody:focus-visible {
+  outline: 1px dotted currentColor;
+  outline-offset: -4px;
+}
 .NotificationPanelSectionTitle {
+  flex-shrink: 0;
   padding: 8px 16px;
   font-weight: 700;
   font-size: 13px;
@@ -652,7 +669,7 @@ body.DarkMode .NotificationPanelItem:hover {
   background: rgba(231, 76, 60, 0.1);
 }
 .NotificationPanelEmpty {
-  padding: 30px 16px;
+  padding: 10px 16px;
   text-align: center;
   color: #95a5a6;
   font-size: 13px;
@@ -5152,7 +5169,7 @@ body.DarkMode .MobileDropdownItem:hover { background: #2a2a4e; }
 
 /* 旧 Index.js / Dialog.js のログイン・利用規約用インライン指定。 */
 .CountdownArea.Active { display: block; }
-.TermsContent { text-align: left; line-height: 1.8; }
+.TermsContent { padding: 18px 22px; text-align: left; line-height: 1.8; }
 .TermsContent h3 { color: #2c3e50; }
 .TermsContent h4 { margin: 15px 0 10px; color: #34495e; }
 .TermsContent p { margin-bottom: 5px; }
@@ -5178,7 +5195,6 @@ body.DarkMode .MobileDropdownItem:hover { background: #2a2a4e; }
 .ExportSelectAll { margin-bottom: 6px; }
 .ExportItemGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .ExportItemGrid .CheckboxWrapper, .ExportSelectAll { font-size: 13px; }
-.TemplateStoryChecks { display: flex; gap: 8px; flex-wrap: wrap; }
 .ClickableTableRow { cursor: pointer; }
 
 
@@ -5392,6 +5408,9 @@ body.DarkMode .BusinessDialogTitle {
 }
 .DialogBodyActions { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid #d5dde5; margin-top: 12px; }
 body.DarkMode .DialogBodyActions { border-color: #526173; }
+.ImageGallerySearch { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 20px; }
+.ImageGallerySearch > .FormGroup { flex: 1; min-width: 0; margin-bottom: 0; }
+.DataTable td:is([data-label='アクセス権限'],[data-label='権限付与'],[data-label='遷移']) > .ButtonClass,
 .DataTable td[data-label='詳細'] > .ButtonClass,
 .NarrativeTable td[data-label='コピー'] > .ButtonClass { width: 100%; }
 .CharaTagCardGrid { align-items: flex-start; }
@@ -5904,7 +5923,8 @@ body .StoryList .ExchangeItem:not(.NarrativeAction) .ExchangeBubble {
   margin-top: 4px;
 }
 body .ExchangeBubble::before, body .ExchangeBubble::after { display: none; }
-body .StoryList .PlotSectionHeader { background: var(--surface); border-bottom: 2px groove var(--light); }
+body .StoryList .PlotSectionHeader .ButtonClass { margin-left: auto; }
+body .StoryList .PlotSectionHeader { flex-wrap: wrap; gap: 8px; background: var(--surface); border-bottom: 2px groove var(--light); }
 body .StoryList .PlotBadge { background: var(--label); color: var(--ink); border: 1px solid var(--rule); }
 body .StoryList .StoryItem.Dragging, body .SortableCard.Dragging {
   transform: none;

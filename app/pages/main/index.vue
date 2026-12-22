@@ -214,7 +214,7 @@ async function navigateMenu(id: string) {
 }
 
 /** 通知・一覧からの移動は、共通のメニュー検証と遷移先組立てを使用する。 */
-async function moveToWork(workId: unknown, menuId?: string) {
+async function moveToWork(workId: unknown, menuId?: string, historyId?: string) {
   if (switchingWork.value) return;
   const menu = resolveWorkMenu(menuId);
   if (!menu) {
@@ -225,7 +225,7 @@ async function moveToWork(workId: unknown, menuId?: string) {
   try {
     const finished = await spinner.run(async () => {
       requireSuccess(await call.value('/SetCurrentWork.php', 'POST', {
-        WorkId: workId
+        HistoryId: historyId, WorkId: workId
       }), messageFormat('ERROR', 'E_0003', '作品セッションの設定'));
       await navigateTo(workLocation(menu));
       return true;
