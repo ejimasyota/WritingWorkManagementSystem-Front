@@ -12,6 +12,7 @@
  * モジュールインポート
  * ========================================================== */
 // 1. 認証管理
+import { hasEmailLink } from '../utils/emailLink'
 import { stashPendingJoinToken } from '../utils/auth'
 // 2. 定数管理
 import { CONST_VARIABLE } from '~/config/Const'
@@ -19,7 +20,7 @@ import { CONST_VARIABLE } from '~/config/Const'
 /**
  * アクセスを制御ミドルウェア
  */
-export default defineNuxtRouteMiddleware(async () => {
+export default defineNuxtRouteMiddleware(async (to) => {
   /* ------------------------------
    * 1. サーバ側処理の場合
    * ------------------------------*/
@@ -33,7 +34,7 @@ export default defineNuxtRouteMiddleware(async () => {
    * ------------------------------*/
   // 1. 参加トークンの退避
   stashPendingJoinToken()
-  if (/^#(register|reset)=[a-f0-9]{64}$/.test(window.location.hash)) return
+  if (hasEmailLink(to.hash)) return
   // 2. 認証セッションの取得
   const auth = useAuthSession()
 

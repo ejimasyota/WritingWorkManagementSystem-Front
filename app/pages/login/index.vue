@@ -97,6 +97,7 @@ import type { LoginResult } from '../../types/loginType';
 // 4. バックエンド共通関連
 import { backendError, errorMessage, isEmailFieldError } from '../../utils/backend';
 // 5. 認証関連
+import { takeEmailLink } from '../../utils/emailLink'
 import { loginDestination, stashPendingJoinToken } from '../../utils/auth';
 // 6. テキストフォールドコンポーネント
 import TextFieldComponent from '../../components/TextFieldComponent.vue';
@@ -225,9 +226,8 @@ async function resetPassword() {
 }
 
 async function verifyLink() {
-  const match = window.location.hash.match(/^#(register|reset)=([a-f0-9]{64})$/)
+  const match = takeEmailLink()
   if (!match) return
-  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search)
   const register = match[1] === 'register'
   try {
     await useApi('/VerifyEmail.php', 'POST', { Action: register ? 'register' : 'check', Token: match[2] })
@@ -243,6 +243,7 @@ async function verifyLink() {
 }
 
 onMounted(() => {
+  window.addEventListener('hashchange', verifyLink)
   void verifyLink()
   // 1. 参加トークンを退避する
   stashPendingJoinToken();
@@ -252,6 +253,7 @@ onMounted(() => {
  * アンマウント時処理
  */
 onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', verifyLink)
   /* ------------------------------
    * 1. カウントダウンが残っている場合
    * ------------------------------*/
