@@ -295,14 +295,17 @@ onMounted(async () => {
       >
         <h3 class="FormSectionTitle">基本</h3>
         <div class="FormGrid">
-          <TextFieldComponent
-            :ref="el => fields.register('TagName', el, form.TagName)"
-            label="タグ名"
-            :readonly="!canEdit"
-            :error="errors.TagName"
-            :maxlength="50"
-            required
-          />
+          <div class="FormGridFullWidth">
+            <TextFieldComponent
+              :ref="el => fields.register('TagName', el, form.TagName)"
+              label="タグ名"
+              :readonly="!canEdit"
+              :error="errors.TagName"
+              :maxlength="50"
+              required
+            />
+          </div>
+        
           <TextFieldComponent
             :ref="el => fields.register('TagColor', el, form.TagColor)"
             label="タグ色"

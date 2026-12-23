@@ -53,13 +53,11 @@ const columns: TableColumn[] = [{
   minWidth: 110
 }, {
   "key": "ItemName",
-  width: 260,
   "label": "アイテム名",
   "sortable": true,
   "filterable": true
 }, {
   "key": "Description",
-  width: 360,
   "label": "説明",
   "sortable": true,
   "filterable": false

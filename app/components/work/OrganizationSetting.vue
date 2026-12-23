@@ -346,13 +346,22 @@ onMounted(async () => {
         >
           <h3 class="FormSectionTitle">基本</h3>
           <div class="FormGrid">
-            <TextFieldComponent
-              :ref="el => fields.register('OrgName', el, form.OrgName)"
-              label="組織名"
+            <div class="FormGridFullWidth">
+              <TextFieldComponent
+                :ref="el => fields.register('OrgName', el, form.OrgName)"
+                label="組織名"
+                :readonly="!canEdit"
+                :error="errors.OrgName"
+                required
+                :maxlength="50"
+              />
+            </div>
+            <SelectBoxComponent
+              :ref="el => fields.register('LeaderId', el, form.LeaderId)"
+              label="リーダー"
+              :options="leaderOptions"
               :readonly="!canEdit"
-              :error="errors.OrgName"
-              required
-              :maxlength="50"
+              :error="errors.LeaderId"
             />
             <SelectBoxComponent
               :ref="el => fields.register('BaseBuildId', el, form.BaseBuildId)"
@@ -378,34 +387,33 @@ onMounted(async () => {
               numeric-only
               inputmode="numeric"
             />
-            <TextFieldComponent
-              :ref="el => fields.register('Purpose', el, form.Purpose)"
-              label="目的"
-              :readonly="!canEdit"
-              :error="errors.Purpose"
-              text-area-flg
-            />
-            <TextFieldComponent
-              :ref="el => fields.register('Activity', el, form.Activity)"
-              label="活動内容"
-              :readonly="!canEdit"
-              :error="errors.Activity"
-              text-area-flg
-            />
-            <TextFieldComponent
-              :ref="el => fields.register('Note', el, form.Note)"
-              label="備考"
-              :readonly="!canEdit"
-              :error="errors.Note"
-              text-area-flg
-            />
-            <SelectBoxComponent
-              :ref="el => fields.register('LeaderId', el, form.LeaderId)"
-              label="リーダー"
-              :options="leaderOptions"
-              :readonly="!canEdit"
-              :error="errors.LeaderId"
-            />
+            <div class="FormGridFullWidth">
+              <TextFieldComponent
+                :ref="el => fields.register('Purpose', el, form.Purpose)"
+                label="目的"
+                :readonly="!canEdit"
+                :error="errors.Purpose"
+                text-area-flg
+              />
+            </div>
+            <div class="FormGridFullWidth">
+              <TextFieldComponent
+                :ref="el => fields.register('Activity', el, form.Activity)"
+                label="活動内容"
+                :readonly="!canEdit"
+                :error="errors.Activity"
+                text-area-flg
+              />
+            </div>
+            <div class="FormGridFullWidth">
+              <TextFieldComponent
+                :ref="el => fields.register('Note', el, form.Note)"
+                label="備考"
+                :readonly="!canEdit"
+                :error="errors.Note"
+                text-area-flg
+              />
+            </div>
           </div>
         </section>
         <section class="FormSection" aria-label="画像">

@@ -7,9 +7,6 @@
       <h1 class="LoginTitle">
         創作管理システム
       </h1>
-      <p class="LoginSubtitle">
-        {{ messageFormat('INFO', 'I_0053') }}
-      </p>
       <div id="LoginForm" class="LoginForm">
         <TextFieldComponent
           ref="RefUserId"

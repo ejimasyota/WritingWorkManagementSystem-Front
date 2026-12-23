@@ -242,9 +242,10 @@ onMounted(load);
         />
       </div>
       <div class="AccordionBody">
-        <div class="KeywordSearchFields">
+   
           <section class="FormSection">
             <h3 class="FormSectionTitle">基本</h3>
+            <div class="NarrativeContentControls">
             <ToogleComponent
               v-if="canEdit"
               :ref="el => fields.register('ReplaceMode',el,false)"
@@ -253,8 +254,10 @@ onMounted(load);
             />
             <ToogleComponent
               :ref="el => fields.register('CaseSensitive',el,false)"
+              :label-width="175"
               label="大文字小文字を区別する"
             />
+            </div>
           </section>
           <section class="FormSection">
             <h3 class="FormSectionTitle">キーワード</h3>
@@ -318,7 +321,6 @@ onMounted(load);
               置換
             </ButtonComponent>
           </div>
-        </div>
       </div>
     </div>
     <TableComponent

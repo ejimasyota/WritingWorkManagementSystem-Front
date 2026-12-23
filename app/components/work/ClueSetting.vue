@@ -266,21 +266,25 @@ onMounted(async () => {
       >
         <h3 class="FormSectionTitle">基本</h3>
         <div class="FormGrid">
-          <TextFieldComponent
-            :ref="el => fields.register('Title', el, form.Title)"
-            label="タイトル"
-            :readonly="!canEdit"
-            :error="errors.Title"
-            :maxlength="30"
-            required
-          />
-          <TextFieldComponent
-            :ref="el => fields.register('Content', el, form.Content)"
-            label="内容"
-            :readonly="!canEdit"
-            :error="errors.Content"
-            text-area-flg
-          />
+          <div class="FormGridFullWidth">
+            <TextFieldComponent
+              :ref="el => fields.register('Title', el, form.Title)"
+              label="タイトル"
+              :readonly="!canEdit"
+              :error="errors.Title"
+              :maxlength="30"
+              required
+            />
+          </div>
+          <div class="FormGridFullWidth">
+            <TextFieldComponent
+              :ref="el => fields.register('Content', el, form.Content)"
+              label="内容"
+              :readonly="!canEdit"
+              :error="errors.Content"
+              text-area-flg
+            />
+          </div>
           <div class="FormGridFullWidth">
             <TextFieldComponent
               :ref="el => fields.register('RecoveryStatus', el, form.RecoveryStatus)"

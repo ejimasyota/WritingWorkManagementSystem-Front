@@ -5310,12 +5310,6 @@ body.DarkMode .StoryList .PlotSectionHeader{border-bottom-color:rgba(148,163,184
 /* 旧一覧の詳細・本文リンクの見た目をボタンでも維持する。 */
 .HistoryDetailCell,.KeywordSearchContentCell{display:block;max-width:480px;padding:0;border:none;background:transparent;color:#1d4ed8;font:inherit;line-height:inherit;text-align:left;text-decoration:underline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 
-.KeywordSearchFields {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 /* 固定フッターとセクション移動はスクロール本文の外側に配置する。 */
 .DialogButtonArea { border-top: 1px solid #ddd; padding-top: 16px; }
 body.DarkMode .DialogButtonArea { border-top-color: #555; }

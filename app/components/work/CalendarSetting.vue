@@ -358,13 +358,15 @@ onMounted(async () => {
             input-readonly
             :date-picker-flg="canEdit"
           />
-          <TextFieldComponent
-            :ref="el => fields.register('Description', el, form.Description)"
-            label="説明"
-            :readonly="!canEdit"
-            :error="errors.Description"
-            text-area-flg
-          />
+          <div class="FormGridFullWidth">
+            <TextFieldComponent
+              :ref="el => fields.register('Description', el, form.Description)"
+              label="説明"
+              :readonly="!canEdit"
+              :error="errors.Description"
+              text-area-flg
+            />
+          </div>
         </div>
       </section>
       <template #actions>

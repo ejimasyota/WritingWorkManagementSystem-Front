@@ -343,14 +343,16 @@ onMounted(async () => {
         >
           <h3 class="FormSectionTitle">基本</h3>
           <div class="FormGrid">
-            <TextFieldComponent
-              :ref="el => fields.register('TeamName', el, form.TeamName)"
-              label="チーム名"
-              :readonly="!canEdit"
-              :error="errors.TeamName"
-              required
-              :maxlength="50"
-            />
+            <div class="FormGridFullWidth">
+              <TextFieldComponent
+                :ref="el => fields.register('TeamName', el, form.TeamName)"
+                label="チーム名"
+                :readonly="!canEdit"
+                :error="errors.TeamName"
+                required
+                :maxlength="50"
+              />
+            </div>
             <SelectBoxComponent
               :ref="el => fields.register('OrgId', el, form.OrgId)"
               label="所属組織"
@@ -382,13 +384,15 @@ onMounted(async () => {
               input-readonly
               :date-picker-flg="canEdit"
             />
-            <TextFieldComponent
-              :ref="el => fields.register('Description', el, form.Description)"
-              label="説明"
-              :readonly="!canEdit"
-              :error="errors.Description"
-              text-area-flg
-            />
+            <div class="FormGridFullWidth">
+              <TextFieldComponent
+                :ref="el => fields.register('Description', el, form.Description)"
+                label="説明"
+                :readonly="!canEdit"
+                :error="errors.Description"
+                text-area-flg
+              />
+            </div>
           </div>
         </section>
         <section class="FormSection" aria-label="画像">

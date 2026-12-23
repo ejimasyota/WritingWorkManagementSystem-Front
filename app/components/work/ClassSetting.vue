@@ -435,14 +435,16 @@ onMounted(async () => {
       >
         <h3 class="FormSectionTitle">基本</h3>
         <div class="FormGrid">
-          <TextFieldComponent
-            :ref="el => fields.register('ClassName', el, form.ClassName)"
-            label="階級名"
-            :readonly="!canEdit"
-            :error="errors.ClassName"
-            required
-            :maxlength="30"
-          />
+          <div class="FormGridFullWidth">
+            <TextFieldComponent
+              :ref="el => fields.register('ClassName', el, form.ClassName)"
+              label="階級名"
+              :readonly="!canEdit"
+              :error="errors.ClassName"
+              required
+              :maxlength="30"
+            />
+          </div>
           <SelectBoxComponent
             :ref="el => fields.register('OrgId', el, form.OrgId)"
             label="所属組織"
@@ -462,13 +464,15 @@ onMounted(async () => {
             info-title="序列"
             :info-message="messageFormat('INFO', 'I_0065')"
           />
-          <TextFieldComponent
-            :ref="el => fields.register('Description', el, form.Description)"
-            label="説明"
-            :readonly="!canEdit"
-            :error="errors.Description"
-            text-area-flg
-          />
+          <div class="FormGridFullWidth">
+            <TextFieldComponent
+              :ref="el => fields.register('Description', el, form.Description)"
+              label="説明"
+              :readonly="!canEdit"
+              :error="errors.Description"
+              text-area-flg
+            />
+          </div>
         </div>
       </section>
       <template #actions>

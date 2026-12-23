@@ -126,12 +126,17 @@ async function persist(operation: 'save' | 'delete') {
     <BaseDialog v-model="opened" guard-changes :close-on-escape="!busy" :title="selected ? '関係マスタ（編集）' : '関係マスタ（新規登録）'" size="DialogMedium">
       <section :key="revision" class="FormSection">
         <h3 class="FormSectionTitle">基本</h3>
-        <SelectBoxComponent :ref="el => fields.register('LineType', el, String(selected?.LineType || initialLine || '1'))"
-          label="矢印区分" :options="lineOptions" hide-list-button required :readonly="busy" :error="errors.LineType" />
-        <TextFieldComponent :ref="el => fields.register('RelationType', el, selected?.RelationType || '')"
-          label="関係名" :maxlength="100" required :readonly="busy" :error="errors.RelationType" />
-        <TextFieldComponent :ref="el => fields.register('Color', el, selected?.Color || CONST_VARIABLE.COLOR_PICKER_INITIAL_VALUE)"
-          label="カラー" :maxlength="7" color-picker-flg required :readonly="busy" :error="errors.Color" />
+         <div class="FormGrid">
+          <div class="FormGridFullWidth">
+            <TextFieldComponent :ref="el => fields.register('RelationType', el, selected?.RelationType || '')"
+              label="関係名" :maxlength="100" required :readonly="busy" :error="errors.RelationType" />
+          </div>
+          <SelectBoxComponent :ref="el => fields.register('LineType', el, String(selected?.LineType || initialLine || '1'))"
+            label="矢印区分" :options="lineOptions" hide-list-button required :readonly="busy" :error="errors.LineType" />
+
+          <TextFieldComponent :ref="el => fields.register('Color', el, selected?.Color || CONST_VARIABLE.COLOR_PICKER_INITIAL_VALUE)"
+            label="カラー" :maxlength="7" color-picker-flg required :readonly="busy" :error="errors.Color" />
+        </div>
       </section>
       <template #actions>
         <ButtonComponent variant="CloseButton" :disabled="busy" @click="opened = false">閉じる</ButtonComponent>

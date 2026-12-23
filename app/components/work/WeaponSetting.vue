@@ -47,19 +47,17 @@ const role = computed(() => props.isAdmin ? '管理者' : isCreator.value ? '作
 const images = ref<CharacterImage[]>([]);
 const readingImages = ref(false);
 const columns: TableColumn[] = [{
-  "key": "Detail",
-  "label": "詳細",
-  "width": 110,
+  key: 'Detail',
+  label: '詳細',
+  width: 110,
   minWidth: 110
 }, {
   "key": "WeaponName",
-  width: 260,
   "label": "武器名",
   "sortable": true,
   "filterable": true
 }, {
   "key": "Description",
-  width: 360,
   "label": "説明",
   "sortable": true,
   "filterable": false

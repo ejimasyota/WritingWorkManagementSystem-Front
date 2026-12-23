@@ -540,12 +540,6 @@ onMounted(() => load(null, true));
           :maxlength="30"
           :error="errors.WbsName"
         />
-        <TextFieldComponent
-          :ref="el => infoFields.register('Description',el,infoForm.Description)"
-          label="内容"
-          :readonly="!canEdit"
-          text-area-flg
-        />
         <div class="FormGrid">
           <TextFieldComponent
             :ref="el => infoFields.register('StartDate',el,infoForm.StartDate)"
@@ -568,6 +562,12 @@ onMounted(() => load(null, true));
             :error="errors.EndDate"
           />
         </div>
+        <TextFieldComponent
+          :ref="el => infoFields.register('Description',el,infoForm.Description)"
+          label="内容"
+          :readonly="!canEdit"
+          text-area-flg
+        />
       </section>
       <section class="FormSection" aria-label="WBSタスク一覧">
         <h3 class="FormSectionTitle">タスク一覧</h3>
@@ -727,7 +727,6 @@ onMounted(() => load(null, true));
         :key="revision"
         class="FormSection"
       >
-        <div class="FormGrid">
           <TextFieldComponent
             :ref="el => fields.register('TaskName',el,taskForm.TaskName)"
             label="タスク名"
@@ -743,7 +742,6 @@ onMounted(() => load(null, true));
             :readonly="!canEdit || !!editingTask?.ParentTaskId"
             @value-change="changeParent"
           />
-        </div>
         <RelatedItemsEditor
           :ref="el => fields.register('AssigneeIds',el,related)"
           label="担当者"

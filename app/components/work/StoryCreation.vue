@@ -586,15 +586,17 @@ onMounted(async () => {
       <div :key="revision">
         <section class="FormSection">
           <h3 class="FormSectionTitle">基本</h3>
-          <div class="FormGrid">
-            <TextFieldComponent
-              :ref="el=>fields.register('Name',el,form.Name)"
-              label="ストーリー名"
-              required
-              :maxlength="30"
-              :readonly="!canEdit"
-              :error="errors.Name"
-             />
+            <div class="FormGrid">
+              <div class="FormGridFullWidth">
+                <TextFieldComponent
+                  :ref="el=>fields.register('Name',el,form.Name)"
+                  label="ストーリー名"
+                  required
+                  :maxlength="30"
+                  :readonly="!canEdit"
+                  :error="errors.Name"
+                />
+             </div>
             <SelectBoxComponent
               :ref="el=>fields.register('ProductionType',el,form.ProductionType)"
               label="制作区分"

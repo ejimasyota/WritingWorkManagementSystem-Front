@@ -8,10 +8,6 @@
       <h1 class="RegistrationTitle">
         会員登録
       </h1>
-      <p class="RegistrationSubtitle">
-        {{ messageFormat('INFO', 'I_0054') }}
-      </p>
-
       <div id="RegistrationForm" class="RegistrationForm">
         <TextFieldComponent
           ref="RefUserId"
