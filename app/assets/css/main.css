@@ -298,6 +298,7 @@ body.DarkMode h3 {
  * ========================================================================== */
 /* 1. ログイン画面コンテナ */
 .LoginContainer {
+  background-color: var(--desktop-background);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -5423,6 +5424,7 @@ body.DarkMode .DialogBodyActions { border-color: #526173; }
 
 /* クラシックテーマ。上下左右の明暗を入れ替えて押し込みを表現する。 */
 body {
+  --desktop-background: #008080;
   --canvas: #a6a6a6;
   --surface: #c4c4c4;
   --label: #d2d2d2;

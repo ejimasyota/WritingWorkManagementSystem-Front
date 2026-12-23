@@ -1,3 +1,6 @@
+import type { ApiResponse } from '../types/utilType'
+import { CONST_VARIABLE } from '../config/Const'
+import { consumeLoginDestination } from '../utils/auth'
 import { watch } from 'vue'
 import type { ApiTransport, HttpMethod, ResponseType } from '../types/utilType'
 import { createSessionManager, type SessionEvent } from '../utils/sessionManager'
@@ -17,7 +20,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
     const pendingJoin = sessionStorage.getItem('PendingJoinToken')
     const lastPath = reason === 'expired'
-      ? (router.currentRoute.value.meta.requiresAuth ? router.currentRoute.value.path : sessionStorage.getItem('LastPath') || '/main')
+      ? (router.currentRoute.value.meta.requiresAuth ? router.currentRoute.value.path : sessionStorage.getItem('LastPath') || '/portal')
       : sessionStorage.getItem('LastPath')
     sessionStorage.clear()
     if (pendingJoin) sessionStorage.setItem('PendingJoinToken', pendingJoin)
@@ -63,8 +66,14 @@ export default defineNuxtPlugin((nuxtApp) => {
         if (!visible() || (!route().meta.requiresAuth && !route().meta.guestOnly)) return
         try {
           const session = await authSession.checkSession()
+          if (session && route().path.replace(/\/$/, '') === '/work') {
+            const result = await authSession.request<ApiResponse<{ WorkId: string | null }>>('/GetCurrentWork.php')
+            if (!result.Data.WorkId && route().path.replace(/\/$/, '') === CONST_VARIABLE.DISPLAY_PATH.WORK) {
+              await nuxtApp.runWithContext(() => navigateTo(CONST_VARIABLE.DISPLAY_PATH.MAIN, { replace: true }))
+            }
+          }
           if (session && route().meta.guestOnly && !authSession.notice.value) {
-            await nuxtApp.runWithContext(() => navigateTo('/main', { replace: true }))
+            await nuxtApp.runWithContext(() => navigateTo(consumeLoginDestination(), { replace: true }))
           }
         } catch {
           // 復帰時の一時的な通信障害では認証済み扱いへ変更せず、次の操作で再判定する。
@@ -87,7 +96,7 @@ export default defineNuxtPlugin((nuxtApp) => {
         try {
           const session = await authSession.receiveEvent(type)
           if (session && route().meta.guestOnly) {
-            await nuxtApp.runWithContext(() => navigateTo('/main', { replace: true }))
+            await nuxtApp.runWithContext(() => navigateTo(consumeLoginDestination(), { replace: true }))
           }
         } catch {
           // 別タブの通知だけでは認証を許可しない。次の画面操作でも再確認する。

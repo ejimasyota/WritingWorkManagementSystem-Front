@@ -9,7 +9,6 @@
       @navigate="navigateMenu"
       @settings="settingsOpen = true"
       @notifications="notificationsOpen = !notificationsOpen"
-      @logout="logout"
     >
       <component
         :is="workViews[activeMenu]"
@@ -291,22 +290,6 @@ async function unavailable() {
     await navigateTo(CONST_VARIABLE.DISPLAY_PATH.MAIN, {
       replace: true,
     });
-}
-
-async function logout() {
-  if (
-    !(await dialogs.confirm(messageFormat("CONFIRM", "C_0001", "ログアウト")))
-  )
-    return;
-  try {
-    await auth.logout();
-  } catch (error) {
-    await reportBackendError(
-      dialogs,
-      error,
-      messageFormat("ERROR", "E_0003", "ログアウト"),
-    );
-  }
 }
 
 /** 作品セッション変更後に表示部品を破棄し、同じURLへの移動でも新しい作品を読み直す。 */

@@ -50,42 +50,17 @@ export const stashPendingJoinToken = () => {
   window.history.replaceState(window.history.state, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash)
 }
 
-/**
- * 認証後の遷移先を取得
- */
-export const loginDestination = (
-  lastPath: string | null,
-  pendingJoin: boolean
-): string => {
-  /* ==========================================================
-   * 参加トークンが存在する、または復帰先が存在しない場合
-   * ========================================================== */
-  if (pendingJoin || !lastPath) return CONST_VARIABLE.DISPLAY_PATH.MAIN
+// 作品を開き直す場合も再ログイン後は作品一覧で選び直す。
+// 任意のURLへの転送を許可せず、招待リンクは既存の参加処理に渡す。
+export function loginDestination(lastPath: string | null, pendingJoin: boolean): string {
+  const paths = CONST_VARIABLE.DISPLAY_PATH
+  const path = lastPath?.replace(/\/$/, '')
+  return pendingJoin || path === paths.MAIN || path === paths.WORK ? paths.MAIN : paths.PORTAL
+}
 
-  /* ==========================================================
-   * 復帰先の確認
-   * ========================================================== */
-  try {
-    // 1. URLを解析
-    const origin = 'https://auth.local.invalid'
-    const requested = new URL(lastPath, origin)
-
-    // 2. 外部URLの場合はメイン画面へ遷移
-    if (requested.origin !== origin) return CONST_VARIABLE.DISPLAY_PATH.MAIN
-
-    // 3. パスを取得
-    const path = requested.pathname.replace(/\/$/, '')
-
-    // 4. 復帰を許可する画面を判定
-    if (path === CONST_VARIABLE.DISPLAY_PATH.MAIN) return CONST_VARIABLE.DISPLAY_PATH.MAIN
-
-  } catch {
-    // 不正なURLの場合はメイン画面へ遷移
-  }
-
-  /* ==========================================================
-   * 復帰先が存在しない場合
-   * ========================================================== */
-  // 1. メイン画面へ遷移
-  return CONST_VARIABLE.DISPLAY_PATH.MAIN
+export function consumeLoginDestination(): string {
+  const key = CONST_VARIABLE.SESSION_KEY.LAST_PATH
+  const destination = loginDestination(sessionStorage.getItem(key), !!sessionStorage.getItem('PendingJoinToken'))
+  sessionStorage.removeItem(key)
+  return destination
 }

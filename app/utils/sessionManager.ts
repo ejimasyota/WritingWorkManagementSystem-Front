@@ -98,16 +98,8 @@ export function createSessionManager(dependencies: Dependencies) {
     checking.value = true
     const job = (async () => {
       try {
-        let response
-        try {
-          response = await dependencies.send<ApiResponse<SessionInfo>>('/GetSessionInfo.php')
-        } catch (error) {
-          if (started !== generation) return null
-          if (!isWorkAccessLost(error)) throw error
-          handleWorkAccessLost(error)
-          // Auth.phpが作品選択を解除した後、認証確認(GET)だけを一度再実行する。
-          response = await dependencies.send<ApiResponse<SessionInfo>>('/GetSessionInfo.php')
-        }
+        // 共通セッションの確認では作品選択や権限喪失通知を変更しない。
+        const response = await dependencies.send<ApiResponse<SessionInfo>>('/GetSessionInfo.php')
         if (started !== generation) return null
         const data = requireSuccess(response, messageFormat('ERROR', 'E_0003', 'セッション情報の取得'))
         if (!data || typeof data.UserId !== 'string' || !data.UserId || typeof data.IsAdmin !== 'boolean') {

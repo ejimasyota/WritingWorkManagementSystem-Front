@@ -63,8 +63,8 @@
           </section>
         </div>
         <div class="SidebarFooter">
-          <ButtonComponent unstyled id="MenuLogout" type="button" class="SidebarItem" @click="emit('logout')">
-            <i class="fas fa-sign-out-alt" aria-hidden="true" /> ログアウト
+          <ButtonComponent unstyled id="MenuExit" type="button" class="SidebarItem" @click="exitApplication">
+            <i class="fas fa-times" aria-hidden="true" /> 終了
           </ButtonComponent>
           <div class="SidebarVersion">{{ version }}</div>
         </div>
@@ -78,9 +78,9 @@
   </div>
 </template>
 <script setup lang="ts">
-import { useNavigationGuard } from '../composables/useDiscardGuard';
+import { discardConfirmKey, useNavigationGuard } from '../composables/useDiscardGuard';
 import { CONST_VARIABLE } from '../config/Const';
-import { computed, ref } from 'vue';
+import { computed, inject, ref } from 'vue';
 import type { SidebarMenu, SidebarGroup } from '../types/sidebar';
 interface SessionInfo {
   UserId?: string;
@@ -100,7 +100,7 @@ const props = withDefaults(defineProps<Props>(), {
   version: 'ver_1.0.0',
   notificationCount: 0
 });
-const emit = defineEmits(['navigate', 'logout', 'settings', 'notifications']);
+const emit = defineEmits(['navigate', 'settings', 'notifications']);
 const open = ref(false);
 
 // メイン画面のメニューと分類。管理者項目はセッションの権限で絞り込む。
@@ -175,6 +175,29 @@ function closeMenu() {
   open.value = false;
 }
 const navigationGuard = useNavigationGuard();
+const confirmExit = inject(discardConfirmKey)
+const exiting = ref(false)
+
+// 終了はこのタブだけに作用する。共有セッションと他タブの選択作品は変更しない。
+async function exitApplication() {
+  if (exiting.value || !confirmExit) return
+  exiting.value = true
+  try {
+    const warning = navigationGuard.dirty() ? '未保存の変更は失われます。\n' : ''
+    if (!await confirmExit(warning + '創作管理システムを終了しますか？\nログイン状態は維持されます。')) return
+    const key = CONST_VARIABLE.SESSION_KEY.PORTAL_LAUNCH
+    if (sessionStorage.getItem(key) === '1') {
+      sessionStorage.removeItem(key)
+      window.close()
+      // ブラウザが閉じる操作を拒否した場合も、直接アクセスと同じくポータルへ戻す。
+      await new Promise(resolve => window.setTimeout(resolve, 150))
+    }
+    if (!window.closed) await navigateTo(CONST_VARIABLE.DISPLAY_PATH.PORTAL, { replace: true })
+  } finally {
+    exiting.value = false
+  }
+}
+
 function navigate(id: string) {
   if (!visibleMenus.value.some(menu => menu.id === id)) return;
   void navigationGuard.run(() => {

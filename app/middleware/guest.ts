@@ -13,9 +13,8 @@
  * ========================================================== */
 // 1. 認証管理
 import { hasEmailLink } from '../utils/emailLink'
-import { stashPendingJoinToken } from '../utils/auth'
-// 2. 定数管理
-import { CONST_VARIABLE } from '~/config/Const'
+import { consumeLoginDestination, stashPendingJoinToken } from '../utils/auth'
+
 
 /**
  * アクセスを制御ミドルウェア
@@ -56,9 +55,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
     /* 2. セッション情報が存在する又は通知表示が行われていない場合 */
     if (session && !auth.notice.value) {
-      // 1. メイン画面へリダイレクト
+      // 1. 認証済みの入口へリダイレクト
       // 初回表示ではログイン用の静的HTMLを管理画面としてハイドレートしない。
-      return navigateTo(CONST_VARIABLE.DISPLAY_PATH.MAIN, { replace: true, external: true })
+      return navigateTo(consumeLoginDestination(), { replace: true, external: true })
     }
   } catch { }
 })

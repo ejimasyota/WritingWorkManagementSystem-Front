@@ -27,6 +27,7 @@ export const CONST_VARIABLE = {
   DISPLAY_PATH: {
     // 1. ログイン画面
     LOGIN: "/login",
+    PORTAL: "/portal",
     // 2. 会員登録画面
     REGISTER: "/regist",
     // 3. メイン画面
@@ -84,6 +85,7 @@ export const CONST_VARIABLE = {
   SESSION_KEY: {
     // 1. ログアウト前に表示されていた画面のパス
     LAST_PATH: "LastPath",
+    PORTAL_LAUNCH: "PortalLaunch",
     // 2. メイン画面のアクティブなメニューID
     MAIN_ACTIVE_MENU_ID: "MainActiveMenuId",
   },

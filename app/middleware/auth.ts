@@ -12,6 +12,7 @@
  * モジュールインポート
  * ========================================================== */
 // 1. 認証管理
+import type { ApiResponse } from '../types/utilType'
 import { stashPendingJoinToken } from '../utils/auth'
 // 2. 定数管理
 import { CONST_VARIABLE } from '~/config/Const'
@@ -59,6 +60,12 @@ export default defineNuxtRouteMiddleware(async (to) => {
       return navigateTo(CONST_VARIABLE.DISPLAY_PATH.ERROR, { replace: true })
     }
 
+    // 共通セッション確認は作品に依存しないため、作品画面だけ選択状態を再検証する。
+    if (to.path.replace(/\/$/, '') === CONST_VARIABLE.DISPLAY_PATH.WORK) {
+      const current = await auth.request<ApiResponse<{ WorkId: string | null }>>('/GetCurrentWork.php')
+      if (!current.Data.WorkId) return navigateTo(CONST_VARIABLE.DISPLAY_PATH.MAIN, { replace: true })
+    }
+
     /* 3. 管理者権限の必要な画面かつ、ログイン者が管理者権限を有していない場合 */
     if (to.meta.requiresAdmin && session.IsAdmin !== true) {
       // 1. 権限エラーを表示
@@ -72,6 +79,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
      * ------------------------------*/
   } catch (error) {
     // 1. 認証エラーを表示
+    if (auth.notice.value) return abortNavigation()
     auth.navigationFailed(error)
     // 2. エラー画面へリダイレクト
     return navigateTo(CONST_VARIABLE.DISPLAY_PATH.ERROR, { replace: true })

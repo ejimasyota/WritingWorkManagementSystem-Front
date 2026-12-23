@@ -5,7 +5,7 @@
         <i class="fas fa-book-open" aria-hidden="true" />
       </div>
       <h1 class="LoginTitle">
-        創作管理システム
+        創作支援ポータル
       </h1>
       <div id="LoginForm" class="LoginForm">
         <TextFieldComponent
@@ -98,7 +98,7 @@ import type { LoginResult } from '../../types/loginType';
 import { backendError, errorMessage, isEmailFieldError } from '../../utils/backend';
 // 5. 認証関連
 import { takeEmailLink } from '../../utils/emailLink'
-import { loginDestination, stashPendingJoinToken } from '../../utils/auth';
+import { consumeLoginDestination, stashPendingJoinToken } from '../../utils/auth';
 // 6. テキストフォールドコンポーネント
 import TextFieldComponent from '../../components/TextFieldComponent.vue';
 // 7. バリデーションチェック関連
@@ -122,7 +122,7 @@ const spinner = useOperationSpinner();
  */
 useHead({
   // 1. タイトルを設定
-  title: CONST_VARIABLE.SYSTEM_NAME
+  title: '創作支援ポータル'
 });
 
 /**
@@ -447,12 +447,8 @@ const loginEvent = async (): Promise<void> => {
      * ------------------------------*/
     // 1. 認証セッションを確立
     // 認証セッションの確立までを上の操作スコープ内で完了している。
-    // 2. 保留中の参加トークンを確認
-    const pendingJoin = !!sessionStorage.getItem('PendingJoinToken')
-    // 3. ログイン後の遷移先を決定
-    const destination = loginDestination(sessionStorage.getItem('LastPath'), pendingJoin)
-    // 4. 前回の遷移先情報を削除
-    sessionStorage.removeItem('LastPath')
+    // 招待と保護画面への復帰先は一度だけ使用する。
+    const destination = consumeLoginDestination()
 
     /* ------------------------------
      * 4. 画面遷移

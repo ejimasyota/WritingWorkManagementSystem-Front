@@ -4,7 +4,7 @@ export default defineNuxtConfig({
   css: ["~/assets/css/main.css"],
   nitro: {
     prerender: {
-      routes: ["/", "/login", "/regist", "/main", "/work"],
+      routes: ["/", "/login", "/regist", "/portal", "/main", "/work"],
     },
   },
   runtimeConfig: {

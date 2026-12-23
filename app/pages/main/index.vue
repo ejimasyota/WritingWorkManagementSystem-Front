@@ -7,7 +7,6 @@
       :active-menu="activeMenu"
       :notification-count="notificationCount"
       @navigate="navigateMenu"
-      @logout="logoutClickEvent"
       @settings="settingsOpen = true"
       @notifications="notificationsOpen = !notificationsOpen"
     >
@@ -234,34 +233,6 @@ async function moveToWork(workId: unknown, menuId?: string, historyId?: string) 
   } catch (error) {
     await reportBackendError(dialogs, error, messageFormat('ERROR', 'E_0003', '作品の移動'));
   } finally { switchingWork.value = false; }
-}
-
-/**
- * ログアウトボタンクリック時処理
- */
-async function logoutClickEvent() {
-  /* ------------------------------
-   * 1. コンファームにて「いいえ」を選択した場合
-   * ------------------------------*/
-  if (!await dialogs.confirm(messageFormat("CONFIRM","C_0001","ログアウト"))) {
-    // 1. 処理終了
-    return;
-  }
-
-  /* ------------------------------
-   * 2. ログアウト処理
-   * ------------------------------*/
-  try {
-    // 1. ログアウト処理を呼び出し
-    await auth.logout();
-
-  /* ------------------------------
-   * 3. 例外処理
-   * ------------------------------*/
-  } catch (error) {
-    // 1. エラーを表示
-    await reportBackendError(dialogs, error, messageFormat("ERROR","E_0003","ログアウト"));
-  }
 }
 
 async function pendingJoin() {
