@@ -11,8 +11,8 @@
         <TextFieldComponent
           ref="RefUserId"
           input-id="UserId"
-          label="ユーザーID"
-          maxlength="12"
+          label="メールアドレス"
+          maxlength="254"
           autocomplete="username"
           :error="errorInfo.userId"
           required
@@ -23,7 +23,7 @@
           input-id="Password"
           label="パスワード"
           type="password"
-          maxlength="12"
+          maxlength="72"
           autocomplete="current-password"
           :error="errorInfo.password"
           required
@@ -41,6 +41,7 @@
           </span>
         </div>
 
+        <a href="#reset" class="LinkText" :aria-disabled="resetPending" @click.prevent="requestReset">パスワードをお忘れの方</a>
         <div class="LoginButtonGroup">
           <ButtonComponent
             id="LoginButton"
@@ -66,6 +67,18 @@
         </div>
       </div>
     </div>
+    <BaseDialog v-model="resetOpen" title="パスワード再設定">
+      <form id="ResetPassword" @submit.prevent="resetPassword">
+        <TextFieldComponent ref="newPassword" label="新しいパスワード" type="password"
+          hint="半角英字と数字を含む8〜72バイト" maxlength="72" autocomplete="new-password" required />
+        <TextFieldComponent ref="confirmation" label="確認用パスワード" type="password"
+          maxlength="72" autocomplete="new-password" required />
+      </form>
+      <template #actions>
+        <ButtonComponent type="button" variant="CloseButton" @click="resetOpen = false">キャンセル</ButtonComponent>
+        <ButtonComponent type="submit" form="ResetPassword" variant="SaveButton">変更</ButtonComponent>
+      </template>
+    </BaseDialog>
     <PageDialogHost :dialogs="dialogUtil" />
   </div>
 </template>
@@ -82,7 +95,7 @@ import {CONST_VARIABLE} from '../../config/Const';
 // 3. ログイン認証型定義関連
 import type { LoginResult } from '../../types/loginType';
 // 4. バックエンド共通関連
-import { backendError, errorMessage } from '../../utils/backend';
+import { backendError, errorMessage, isEmailFieldError } from '../../utils/backend';
 // 5. 認証関連
 import { loginDestination, stashPendingJoinToken } from '../../utils/auth';
 // 6. テキストフォールドコンポーネント
@@ -90,7 +103,7 @@ import TextFieldComponent from '../../components/TextFieldComponent.vue';
 // 7. バリデーションチェック関連
 import { validateFields } from '../../utils/validation';
 // 8. 共通チェック関連
-import { required, minLength, maxLength, containsNumber, notMatches } from '../../utils/utilCheck'
+import { required, minLength, maxLength, containsNumber, emailAddress } from '../../utils/utilCheck'
 // 9. メッセージ関連
 import { messageFormat } from '../../utils/messages';
 //10. API通信関連
@@ -139,7 +152,7 @@ const errorInfo = ref<Record<string, string>>({})
 /* ------------------------------
  * 2. 入力用
  * ------------------------------*/
-// 1. ユーザーID
+// 1. メールアドレス
 const RefUserId = ref<InstanceType<typeof TextFieldComponent> | null>(null);
 // 2. パスワード
 const RefPassword = ref<InstanceType<typeof TextFieldComponent> | null>(null);
@@ -170,7 +183,67 @@ const countdownText = computed(() => {
 /**
  * マウント時処理
  */
+const resetOpen = ref(false)
+const resetPending = ref(false)
+const newPassword = ref<InstanceType<typeof TextFieldComponent> | null>(null)
+const confirmation = ref<InstanceType<typeof TextFieldComponent> | null>(null)
+let resetToken = ''
+
+async function requestReset() {
+  if (resetPending.value) return
+  const UserId = RefUserId.value?.getValue().trim()
+  errorInfo.value.userId = emailAddress(UserId ?? '') ?? ''
+  if (errorInfo.value.userId) return RefUserId.value?.focus()
+  // 受付結果のダイアログを閉じるまで、クリック・Enterによる再送を防ぐ。
+  resetPending.value = true
+  try {
+    await spinner.run(() => useApi('/RequestReset.php', 'POST', { UserId }))
+    await dialogUtil.info('再設定の受付', '登録済みの場合は再設定メールを送信します。30分以内にリンクを開いてください。')
+  } catch (error) {
+    if (isEmailFieldError(error)) {
+      errorInfo.value.userId = error.message
+      return RefUserId.value?.focus()
+    }
+    await dialogUtil.error(errorMessage(error, '受付に失敗しました'))
+  } finally {
+    resetPending.value = false
+  }
+}
+
+async function resetPassword() {
+  try {
+    await useApi('/VerifyEmail.php', 'POST', {
+      Action: 'reset', Token: resetToken,
+      Password: newPassword.value?.getValue(), ConfirmPassword: confirmation.value?.getValue()
+    })
+    resetOpen.value = false
+    resetToken = ''
+    await dialogUtil.info('変更完了', '新しいパスワードでログインしてください')
+  } catch (error) {
+    await dialogUtil.error(errorMessage(error, '再設定に失敗しました'))
+  }
+}
+
+async function verifyLink() {
+  const match = window.location.hash.match(/^#(register|reset)=([a-f0-9]{64})$/)
+  if (!match) return
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search)
+  const register = match[1] === 'register'
+  try {
+    await useApi('/VerifyEmail.php', 'POST', { Action: register ? 'register' : 'check', Token: match[2] })
+    if (register) {
+      await dialogUtil.info('会員登録完了', '登録したメールアドレスでログインしてください')
+    } else {
+      resetToken = match[2]!
+      resetOpen.value = true
+    }
+  } catch (error) {
+    await dialogUtil.error(errorMessage(error, 'リンクを確認できませんでした'))
+  }
+}
+
 onMounted(() => {
+  void verifyLink()
   // 1. 参加トークンを退避する
   stashPendingJoinToken();
 });
@@ -302,7 +375,7 @@ const loginEvent = async (): Promise<void> => {
    * ========================================================== */
   const checkInput = await validateFields([
     /* ------------------------------
-    * 1. ユーザーID
+    * 1. メールアドレス
     * ------------------------------*/
     {
       // 1. キー
@@ -310,12 +383,7 @@ const loginEvent = async (): Promise<void> => {
       // 2. 参照変数
       field: RefUserId,
       // 3. バリデーションルール
-      rules: [
-        required(messageFormat('ERROR', 'E_0001', 'ユーザーID')),
-        minLength(8, messageFormat('ERROR', 'E_0005', 'ユーザーID', 8)),
-        maxLength(12, messageFormat('ERROR', 'E_0002', 'ユーザーID', 12)),
-        containsNumber(messageFormat('ERROR', 'E_0008', 'ユーザーID'))
-      ]
+      rules: [emailAddress]
     },
 
     /* ------------------------------
@@ -330,9 +398,8 @@ const loginEvent = async (): Promise<void> => {
       rules: [
         required(messageFormat('ERROR', 'E_0001', 'パスワード')),
         minLength(8, messageFormat('ERROR', 'E_0005', 'パスワード', 8)),
-        maxLength(12, messageFormat('ERROR', 'E_0002', 'パスワード', 12)),
-        containsNumber(messageFormat('ERROR', 'E_0008', 'パスワード')),
-        notMatches('userId', messageFormat('ERROR', 'E_0007', 'パスワード', 'ユーザーID'))
+        maxLength(72, messageFormat('ERROR', 'E_0002', 'パスワード', 72)),
+        containsNumber(messageFormat('ERROR', 'E_0008', 'パスワード'))
       ]
     }
   ], errorInfo)
@@ -398,6 +465,10 @@ const loginEvent = async (): Promise<void> => {
     /* ------------------------------
      * 1. API例外の場合
      * ------------------------------*/
+    if (isEmailFieldError(error)) {
+      errorInfo.value.userId = error.message
+      return RefUserId.value?.focus()
+    }
     if (error instanceof backendError) {
       // 1. ユーザーのロック状態を反映
       userLockEvent(error.data)

@@ -91,3 +91,11 @@ export const containsNumber = (
     return /[0-9]/.test(value) ? null : message
   }
 }
+
+/** 空欄と形式を共通で確認し、詳細な判定はAPIで行う。 */
+export function emailAddress(value: string): string | null {
+  const address = value.trim()
+  if (!address) return 'メールアドレスを入力してください'
+  return address.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(address)
+    ? null : '有効なメールアドレスを入力してください'
+}

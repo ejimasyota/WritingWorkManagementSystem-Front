@@ -12,9 +12,9 @@
         <TextFieldComponent
           ref="RefUserId"
           input-id="UserId"
-          label="ユーザーID"
+          label="メールアドレス"
           :hint="messageFormat('INFO', 'I_0041')"
-          maxlength="12"
+          maxlength="254"
           autocomplete="username"
           :error="errorInfo.userId"
           required
@@ -26,7 +26,7 @@
           label="パスワード"
           :hint="messageFormat('INFO', 'I_0042')"
           type="password"
-          maxlength="12"
+          maxlength="72"
           autocomplete="new-password"
           :error="errorInfo.password"
           required
@@ -37,7 +37,7 @@
           input-id="ConfirmPassword"
           label="確認用"
           type="password"
-          maxlength="12"
+          maxlength="72"
           autocomplete="new-password"
           :error="errorInfo.confirmPassword"
           required
@@ -91,7 +91,7 @@ import { onMounted, ref } from 'vue'
 // 2. 定数関連
 import { CONST_VARIABLE } from '../../config/Const'
 // 3. バックエンド共通関連
-import { errorMessage } from '../../utils/backend'
+import { errorMessage, isEmailFieldError } from '../../utils/backend'
 // 4. 認証関連
 import { stashPendingJoinToken } from '../../utils/auth'
 // 5. テキストフィールドコンポーネント
@@ -99,7 +99,7 @@ import TextFieldComponent from '../../components/TextFieldComponent.vue'
 // 6. バリデーションチェック関連
 import { validateFields } from '../../utils/validation'
 // 7. 共通チェック関連
-import { required, maxLength, minLength, matches, notMatches, containsNumber } from '../../utils/utilCheck'
+import { required, maxLength, minLength, matches, notMatches, containsNumber, emailAddress } from '../../utils/utilCheck'
 // 8. API通信関連
 import { useApi } from '../../utils/useApi'
 // 9. 共通型定義
@@ -148,7 +148,7 @@ const termsOpenFlg = ref(false)
 /* ------------------------------
  * 2. 入力用
  * ------------------------------*/
-// 1. ユーザーID
+// 1. メールアドレス
 const RefUserId = ref<InstanceType<typeof TextFieldComponent> | null>(null)
 // 2. パスワード
 const RefPassword = ref<InstanceType<typeof TextFieldComponent> | null>(null)
@@ -200,17 +200,12 @@ const registerEvent = async (): Promise<void> => {
    * ========================================================== */
   const checkInput = await validateFields([
     /* ------------------------------
-     * 1. ユーザーID
+     * 1. メールアドレス
      * ------------------------------*/
     {
       key: 'userId',
       field: RefUserId,
-      rules: [
-        required(messageFormat('ERROR', 'E_0001', 'ユーザーID')),
-        minLength(8, messageFormat('ERROR', 'E_0005', 'ユーザーID', 8)),
-        maxLength(12, messageFormat('ERROR', 'E_0002', 'ユーザーID', 12)),
-        containsNumber(messageFormat('ERROR', 'E_0008', 'ユーザーID'))
-      ]
+      rules: [emailAddress]
     },
 
     /* ------------------------------
@@ -222,9 +217,9 @@ const registerEvent = async (): Promise<void> => {
       rules: [
         required(messageFormat('ERROR', 'E_0001', 'パスワード')),
         minLength(8, messageFormat('ERROR', 'E_0005', 'パスワード', 8)),
-        maxLength(12, messageFormat('ERROR', 'E_0002', 'パスワード', 12)),
+        maxLength(72, messageFormat('ERROR', 'E_0002', 'パスワード', 72)),
         containsNumber(messageFormat('ERROR', 'E_0008', 'パスワード')),
-        notMatches('userId', messageFormat('ERROR', 'E_0007', 'パスワード', 'ユーザーID'))
+        notMatches('userId', messageFormat('ERROR', 'E_0007', 'パスワード', 'メールアドレス'))
       ]
     },
 
@@ -258,7 +253,9 @@ const registerEvent = async (): Promise<void> => {
      * ------------------------------*/
     const response = await spinner.run(() => useApi<ApiResponse<unknown>>('/Registration.php', 'POST', {
       UserId: checkInput.userId,
-      Password: checkInput.password
+      Password: checkInput.password,
+      ConfirmPassword: checkInput.confirmPassword,
+      Agreed: agreedFlg.value
     }))
 
     /* ------------------------------
@@ -279,8 +276,8 @@ const registerEvent = async (): Promise<void> => {
      * ------------------------------*/
     // 1. 登録完了ダイアログを表示
     await dialogUtil.info(
-      messageFormat('INFO', 'I_0011', '登録'),
-      messageFormat('INFO', 'I_0040')
+      '仮登録を受け付けました',
+      '未登録のアドレスに確認メールを送信します。30分以内にリンクを開いて登録を完了してください。'
     )
 
     // 2. ログイン画面へ遷移
@@ -290,6 +287,10 @@ const registerEvent = async (): Promise<void> => {
    * 例外処理
    * ========================================================== */
   } catch (error) {
+    if (isEmailFieldError(error)) {
+      errorInfo.value.userId = error.message
+      return RefUserId.value?.focus()
+    }
     // 1. エラーダイアログを表示
     await dialogUtil.error(
       errorMessage(error, messageFormat('ERROR', 'E_0004', '登録'))

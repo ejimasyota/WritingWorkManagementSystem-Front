@@ -33,6 +33,7 @@ export default defineNuxtRouteMiddleware(async () => {
    * ------------------------------*/
   // 1. 参加トークンの退避
   stashPendingJoinToken()
+  if (/^#(register|reset)=[a-f0-9]{64}$/.test(window.location.hash)) return
   // 2. 認証セッションの取得
   const auth = useAuthSession()
 

@@ -37,3 +37,7 @@ export async function reportBackendError(
   if (error instanceof backendError && error.handled) return
   await dialogs.error(errorMessage(error, fallback))
 }
+
+export function isEmailFieldError(error: unknown): error is backendError {
+  return error instanceof backendError && (error.data as { Field?: string } | null)?.Field === 'UserId'
+}

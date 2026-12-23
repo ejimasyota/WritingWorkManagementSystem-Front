@@ -8,7 +8,7 @@ const adminEndpoints = new Set([
 ])
 
 export function isPublicEndpoint(endpoint: string) {
-  return ['/Login.php', '/Registration.php', '/Logout.php'].includes(endpoint.split('?')[0]!)
+  return ['/Login.php', '/Registration.php', '/RequestReset.php', '/VerifyEmail.php', '/Logout.php'].includes(endpoint.split('?')[0]!)
 }
 
 export function requiresAdmin(endpoint: string) {
