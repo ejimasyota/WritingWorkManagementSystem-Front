@@ -23,7 +23,7 @@ export default defineNuxtConfig({
         {
           rel: "icon",
           type: "image/svg+xml",
-          href: "/images/book-solid.svg",
+          href: "/images/portal/desk.svg",
         },
       ],
     },

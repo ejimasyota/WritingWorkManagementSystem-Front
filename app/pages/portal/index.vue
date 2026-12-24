@@ -1,57 +1,3 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { portalApps } from '../../config/portalApps'
-import { usePageDialogs } from '../../composables/usePageDialogs'
-
-definePageMeta({ middleware: ['auth'], requiresAuth: true })
-useHead({ title: '創作支援ポータル' })
-const auth = useAuthSession()
-const dialogs = usePageDialogs()
-const active = ref<(typeof portalApps)[number]>(portalApps[0])
-const panel = ref(true)
-const menu = ref(false)
-const instructions = ref(false)
-const help = ref(false)
-const minimized = ref(false)
-const time = ref('')
-const session = auth.user
-const details = computed(() => active.value.steps)
-let timer: ReturnType<typeof setInterval>
-function updateClock() {
-  time.value = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false })
-}
-onMounted(() => {
-  updateClock()
-  timer = setInterval(updateClock, 10000)
-})
-onBeforeUnmount(() => {
-  clearInterval(timer)
-})
-watch(auth.identityVersion, () => {
-  dialogs.cancelAll()
-  menu.value = help.value = instructions.value = false
-})
-function choose(item: typeof active.value) {
-  instructions.value = minimized.value = false
-  active.value = item
-  panel.value = true
-  menu.value = false
-}
-function launch() {
-  // アプリ側のauthミドルウェアが同一セッションを検証する。
-  if (auth.authenticated.value && active.value.path) window.open(active.value.path + '/#portal', '_blank', 'noopener')
-}
-async function logout() {
-  menu.value = false
-  if (!await dialogs.confirm('開いているすべてのアプリからログアウトします。未保存の内容は失われます。よろしいですか？')) return
-  try {
-    await auth.logout()
-  } catch {
-    await dialogs.error('ログアウトできませんでした。接続を確認して、もう一度お試しください。')
-  }
-}
-</script>
-
 <template>
   <div class="desktop" @click="menu = false" @keydown.esc="menu = false">
     <template v-if="session">
@@ -128,6 +74,89 @@ async function logout() {
     <PageDialogHost :dialogs="dialogs" />
   </div>
 </template>
+
+<script setup lang="ts">
+/* ==========================================================
+ * 1. モジュールインポート
+ * ========================================================== */
+/* ------------------------------
+ * 1. vue関連
+ * ------------------------------*/
+// 1. vue関連
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+/* ------------------------------
+ * 2. アプリケーション関連
+ * ------------------------------*/
+// 1.ポータル表示アプリケーション情報
+import { portalApps } from '../../config/portalApps'
+// 2. ダイアログ関連
+import { usePageDialogs } from '../../composables/usePageDialogs'
+
+/* ==========================================================
+ * 2. ページ情報
+ * ========================================================== */
+/**
+ * メタ情報を設定
+ */
+definePageMeta({ 
+  // 1. ミドルウェア設定
+  middleware: ['auth'], 
+  requiresAuth: true 
+})
+
+/**
+ * ヘッド情報を設定
+ */
+useHead({ title: '創作支援ポータル' })
+const auth = useAuthSession()
+const dialogs = usePageDialogs()
+const active = ref<(typeof portalApps)[number]>(portalApps[0])
+const panel = ref(true)
+const menu = ref(false)
+const instructions = ref(false)
+const help = ref(false)
+const minimized = ref(false)
+const time = ref('')
+const session = auth.user
+const details = computed(() => active.value.steps)
+let timer: ReturnType<typeof setInterval>
+function updateClock() {
+  time.value = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+onMounted(() => {
+  updateClock()
+  timer = setInterval(updateClock, 10000)
+})
+onBeforeUnmount(() => {
+  clearInterval(timer)
+})
+watch(auth.identityVersion, () => {
+  dialogs.cancelAll()
+  menu.value = help.value = instructions.value = false
+})
+function choose(item: typeof active.value) {
+  instructions.value = minimized.value = false
+  active.value = item
+  panel.value = true
+  menu.value = false
+}
+function launch() {
+  // アプリ側のauthミドルウェアが同一セッションを検証する。
+  if (auth.authenticated.value && active.value.path) window.open(active.value.path + '/#portal', '_blank', 'noopener')
+}
+async function logout() {
+  menu.value = false
+  if (!await dialogs.confirm('開いているすべてのアプリからログアウトします。未保存の内容は失われます。よろしいですか？')) return
+  try {
+    await auth.logout()
+  } catch {
+    await dialogs.error('ログアウトできませんでした。接続を確認して、もう一度お試しください。')
+  }
+}
+</script>
+
+
 
 <style scoped>
 /* デスクトップだけに適用する4色の立体枠。内外の境界を1pxずつ描く。 */
